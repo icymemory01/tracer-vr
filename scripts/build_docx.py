@@ -545,7 +545,7 @@ def build_overview(doc):
     add_md_runs(p, "交付物与运行方式", size=14, color=NAVY, bold=True)
     for item in [
         "**在线地址**：`https://tracer-vr.wwyl-room.cn/`（已部署 HTTPS，HTTP 自动跳转；电脑、平板、手机浏览器均可访问，移动端已做触屏适配）。",
-        "**单文件运行产物**：`dist/index.html`（及 `release/虚拟机房网络配置教学系统-3D.html`），约 762 KB，内联全部 JS/CSS，双击即可离线演示（Edge / Chrome 90+）。",
+        "**单文件运行产物**：`dist/index.html`（及 `release/虚拟机房网络配置教学系统-3D.html`），约 766 KB，内联全部 JS/CSS，双击即可离线演示（Edge / Chrome 90+）。",
         "**源码**：`src/`（core 纯逻辑层 / scene 3D 层 / ui 界面层）与 `index.html`、`vite.config.js`、`eslint.config.js`；`README.md` 说明结构。",
         "**测试**：`tests/` 下 50 项 `node:test` 单元测试；`npm test` 全部通过，`npm run lint` 0 问题。",
         "**文档**：`docs/` 下的 Markdown 文档、本综合版 Word 文档与 `docs/images/` 运行截图。",

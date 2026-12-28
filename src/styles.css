@@ -2951,6 +2951,14 @@ button {
     gap: 8px;
   }
 
+  .port-pick-devices-title {
+    margin: 10px 2px 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #9db2c9;
+  }
+
   .port-pick-btn {
     display: flex;
     flex-direction: column;

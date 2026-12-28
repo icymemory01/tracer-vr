@@ -641,6 +641,39 @@ export function makeGlowTexture() {
   return tex;
 }
 
+/**
+ * 端口标记：柔和的发光圆环（中心透明），避免多个叠加时把机身“烧白”。
+ */
+export function makeMarkerTexture() {
+  const s = 128;
+  const c = makeCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const cx = s / 2;
+  const cy = s / 2;
+  // 外圈柔光
+  const outer = ctx.createRadialGradient(cx, cy, s * 0.2, cx, cy, s * 0.5);
+  outer.addColorStop(0, 'rgba(255,255,255,0)');
+  outer.addColorStop(0.55, 'rgba(255,255,255,0.22)');
+  outer.addColorStop(0.82, 'rgba(255,255,255,0.34)');
+  outer.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = outer;
+  ctx.fillRect(0, 0, s, s);
+  // 圆环主体
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(cx, cy, s * 0.36, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, s * 0.49, 0, Math.PI * 2);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function makeXTexture() {
   const s = 128;
   const c = makeCanvas(s, s);

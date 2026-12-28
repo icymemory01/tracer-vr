@@ -22,7 +22,7 @@ import { buildDeviceModel, makeLabelSprite } from './models.js';
 import { CableManager } from './cables.js';
 import { PacketPlayer } from './packets.js';
 import { drawPcScreen } from './screens.js';
-import { makeGlowTexture } from './textures.js';
+import { makeGlowTexture, makeMarkerTexture } from './textures.js';
 
 const DESK_Y = ROOM.deskY;
 const VIEW_OVERVIEW = { pos: new THREE.Vector3(0.35, 2.55, 4.05), target: new THREE.Vector3(0, 0.95, -2.45) };
@@ -77,7 +77,8 @@ export class Scene3D {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    // 移动端/触屏屏幕亮度普遍偏高，降低曝光避免过曝与“烧白”
+    renderer.toneMappingExposure = this.coarse ? 0.88 : 1.0;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const canvas = renderer.domElement;
     canvas.style.display = 'block';
@@ -122,10 +123,10 @@ export class Scene3D {
     this.controls = controls;
 
     // 灯光
-    const hemi = new THREE.HemisphereLight(0xdcebff, 0x3c3a35, 0.55);
+    const hemi = new THREE.HemisphereLight(0xdcebff, 0x3c3a35, 0.48);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff0da, 2.35);
+    const key = new THREE.DirectionalLight(0xfff0da, 2.05);
     key.position.set(-5.5, 6.6, 4.6);
     key.target.position.set(0, 0.6, -2.0);
     key.castShadow = true;
@@ -143,18 +144,18 @@ export class Scene3D {
     this.keyLight = key;
 
     // 窗侧冷色补光
-    const fill = new THREE.DirectionalLight(0xbcd8ff, 0.6);
+    const fill = new THREE.DirectionalLight(0xbcd8ff, 0.5);
     fill.position.set(-7.5, 3.4, 1.2);
     scene.add(fill);
 
     // 背光轮廓光
-    const rim = new THREE.DirectionalLight(0x9cc6ff, 0.35);
+    const rim = new THREE.DirectionalLight(0x9cc6ff, 0.3);
     rim.position.set(4.5, 3.2, -4.2);
     scene.add(rim);
 
     // 顶部灯盘补光（无阴影）
     for (const x of [-3.4, 3.4]) {
-      const pl = new THREE.PointLight(0xfff1dc, 10, 9, 2);
+      const pl = new THREE.PointLight(0xfff1dc, 7.5, 9, 2);
       pl.position.set(x, 2.82, -1.4);
       scene.add(pl);
     }
@@ -169,6 +170,7 @@ export class Scene3D {
     scene.add(this.deviceLayer);
 
     this.glowTex = makeGlowTexture();
+    this.markerTex = makeMarkerTexture();
     this.cables = new CableManager(scene, (deviceId, portId) => this.getPortWorld(deviceId, portId));
     this.packets = new PacketPlayer(scene, {
       getPortWorld: (deviceId, portId) => this.getPortWorld(deviceId, portId),
@@ -332,16 +334,15 @@ export class Scene3D {
         const w = this.getPortWorld(dev.id, port.id);
         if (!w) continue;
         const material = new THREE.SpriteMaterial({
-          map: this.glowTex,
+          map: this.markerTex,
           color: 0x38bdf8,
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.92,
           depthWrite: false,
           depthTest: false,
-          blending: THREE.AdditiveBlending,
         });
         const sprite = new THREE.Sprite(material);
-        const s0 = this.coarse ? 0.16 : 0.12;
+        const s0 = this.coarse ? 0.16 : 0.13;
         sprite.scale.set(s0, s0, 1);
         sprite.position.copy(w.position).addScaledVector(w.normal, 0.055);
         sprite.renderOrder = 30;
@@ -354,8 +355,8 @@ export class Scene3D {
 
   applyMarkerHighlight() {
     const fromKey = this.cableFrom ? `${this.cableFrom.deviceId}|${this.cableFrom.portId}` : null;
-    const base = this.coarse ? 0.16 : 0.12;
-    const hi = this.coarse ? 0.26 : 0.2;
+    const base = this.coarse ? 0.16 : 0.13;
+    const hi = this.coarse ? 0.24 : 0.2;
     for (const [key, m] of this.markers) {
       if (key === fromKey) {
         m.material.color.set(0xffb648);
@@ -363,7 +364,7 @@ export class Scene3D {
         m.sprite.scale.set(hi, hi, 1);
       } else {
         m.material.color.set(0x38bdf8);
-        m.material.opacity = 0.9;
+        m.material.opacity = 0.92;
         m.sprite.scale.set(base, base, 1);
       }
     }
@@ -674,7 +675,7 @@ export class Scene3D {
     const info = model?.ports?.[portId];
     if (!info) return;
     info.led.mat.emissive.set(colorHex);
-    info.led.mat.emissiveIntensity = 3.0;
+    info.led.mat.emissiveIntensity = 1.8;
     this.ledFlash.set(`${deviceId}|${portId}`, this.time + 0.42);
   }
 
@@ -770,7 +771,7 @@ function isCoarsePointer() {
 function setLed(led, on, colorHex) {
   if (!led) return;
   led.mat.emissive.set(colorHex);
-  led.mat.emissiveIntensity = on ? 1.5 : 0.16;
+  led.mat.emissiveIntensity = on ? 1.15 : 0.12;
 }
 
 function peerText(topo, dev, portId) {

@@ -207,9 +207,9 @@ function buildRack(seed, materials, rackLeds, glowTex) {
     led.position.set(x, y, D / 2 + 0.012);
     g.add(led);
     const glow = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
-    glow.scale.set(0.09, 0.09, 1);
+    glow.scale.set(0.075, 0.075, 1);
     glow.position.set(x, y, D / 2 + 0.03);
     g.add(glow);
     rackLeds.push({ led, glow, mat, base: 1.7 + Math.random() * 1.2 });
@@ -370,7 +370,7 @@ export function buildRoom(renderer) {
   const panelMat = new THREE.MeshStandardMaterial({
     color: 0xfffaf0,
     emissive: 0xfff4e2,
-    emissiveIntensity: 2.4,
+    emissiveIntensity: 1.55,
     roughness: 0.6,
   });
   for (const x of [-4.2, 0, 4.2]) {
@@ -396,7 +396,7 @@ export function buildRoom(renderer) {
 
   /* ---------- 背墙装饰 ---------- */
   const bannerTex = makeBannerTexture();
-  const bannerMat = new THREE.MeshBasicMaterial({ map: bannerTex, transparent: true, depthWrite: false, toneMapped: false });
+  const bannerMat = new THREE.MeshBasicMaterial({ map: bannerTex, transparent: true, depthWrite: false });
   const banner = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), bannerMat);
   banner.position.set(0, 2.32, ROOM.backZ + 0.012);
   group.add(banner);
@@ -554,8 +554,8 @@ export function buildRoom(renderer) {
       const item = rackLeds[i];
       const phase = i * 1.7 + seedTime;
       const k = 0.55 + 0.45 * Math.abs(Math.sin(t * (1.3 + (i % 5) * 0.35) + phase));
-      item.mat.emissiveIntensity = item.base * k;
-      item.glow.material.opacity = 0.22 + 0.35 * k;
+      item.mat.emissiveIntensity = item.base * 0.85 * k;
+      item.glow.material.opacity = 0.14 + 0.24 * k;
     }
   };
   const seedTime = 0.4;

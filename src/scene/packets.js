@@ -137,9 +137,9 @@ export class PacketPlayer {
     );
     group.add(core);
     const glow = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: this.glowTex, color, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.SpriteMaterial({ map: this.glowTex, color, transparent: true, opacity: 0.65, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
-    glow.scale.set(0.26, 0.26, 1);
+    glow.scale.set(0.2, 0.2, 1);
     group.add(glow);
     const labelTex = makePacketLabelTexture(label, labelColor);
     const labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex, transparent: true, depthWrite: false }));

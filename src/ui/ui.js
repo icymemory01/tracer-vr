@@ -1040,9 +1040,16 @@ export class UI {
 
   toast(message, kind = 'info') {
     const stack = this.el.toastStack;
+    // 相同内容紧接着重复出现时不重复堆叠（例如连续点按同一按钮）
+    const last = stack.lastElementChild;
+    if (last && last.dataset.msg === message) {
+      last.classList.remove('out');
+      return;
+    }
     while (stack.children.length >= 3) stack.removeChild(stack.firstElementChild);
     const div = document.createElement('div');
     div.className = `toast ${kind === 'info' ? '' : kind}`;
+    div.dataset.msg = message;
     div.textContent = message;
     stack.appendChild(div);
     setTimeout(() => {
@@ -1102,6 +1109,10 @@ export class UI {
     } else if (action === 'quiz-retry') {
       app.resetQuiz();
       this.openQuizModal();
+    } else if (action === 'cable-device') {
+      const devId = target.dataset.device;
+      this.closeModal();
+      app.onCableDeviceTap(devId);
     } else if (action === 'pick-port') {
       const devId = target.dataset.device;
       const portId = target.dataset.port;
@@ -1158,6 +1169,36 @@ export class UI {
     const from = app.state.cableFrom;
     const fromDev = from ? getDevice(topo, from.deviceId) : null;
     const fromText = fromDev ? `${fromDev.name} ${portLabel(fromDev, from.portId)}` : '';
+    // 起点就在当前设备上：不再列出本设备的其他端口（避免误点同一设备报错），改为列出“另一端设备”供一键切换
+    if (from && from.deviceId === dev.id) {
+      const fromPort = dev.ports.find((p) => p.id === from.portId);
+      const otherButtons = topo.devices
+        .filter((d) => d.id !== dev.id)
+        .map(
+          (d) =>
+            `<button type="button" class="port-pick-btn" data-action="cable-device" data-device="${esc(d.id)}"><span class="pp-name">${esc(d.name)}</span><span class="pp-meta">点击选择它的端口</span></button>`,
+        )
+        .join('');
+      this.openModal({
+        kicker: '连线 · 选择端口',
+        title: `${dev.name} 的端口`,
+        sub: '触屏端口选择器',
+        body: `
+          <div class="port-pick-hint">已选起点 <b>${esc(fromText)}</b> 就在 <b>${esc(dev.name)}</b> 上，不能连接同一设备的两个端口（PC/路由器不做二层桥接）。请点击下面另一台设备，再选择它的端口；或者取消起点重新选择。</div>
+          <div class="port-pick-devices-title">选择另一端设备</div>
+          <div class="port-pick-grid">${otherButtons}</div>
+          <div class="port-pick-devices-title">或者</div>
+          <div class="port-pick-grid">
+            <button type="button" class="port-pick-btn is-from" data-action="pick-port" data-device="${esc(dev.id)}" data-port="${esc(from.portId)}">
+              <span class="pp-name">取消起点（${esc(fromPort ? fromPort.label : from.portId)}）</span>
+              <span class="pp-meta">取消后重新选择起点端口</span>
+            </button>
+          </div>
+        `,
+        foot: '<button class="btn btn-ghost" data-action="close-modal">取消</button>',
+      });
+      return;
+    }
     const buttons = dev.ports
       .map((p) => {
         const peer = devicePeer(topo, dev, p.id);
@@ -1179,7 +1220,7 @@ export class UI {
       })
       .join('');
     const hint = from
-      ? `已选起点：<b>${esc(fromText)}</b>。请选择 <b>${esc(dev.name)}</b> 上的目标端口；选择同一设备的其他端口会提示，选择同一端口可取消起点。`
+      ? `已选起点：<b>${esc(fromText)}</b>。请选择 <b>${esc(dev.name)}</b> 上的目标端口完成连接（已有连线的端口会被新连线替换）。`
       : `点击 <b>${esc(dev.name)}</b> 的一个端口作为连线起点，再点击另一台设备完成连接（已有连线的端口会被新连线替换）。`;
     this.openModal({
       kicker: '连线 · 选择端口',

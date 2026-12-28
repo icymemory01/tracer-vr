@@ -105,7 +105,7 @@ export class CableManager {
     for (const [id, c] of this.cables) {
       if (id === linkId) {
         c.material.emissive.set(0x2ea8ff);
-        c.material.emissiveIntensity = 0.9;
+        c.material.emissiveIntensity = 0.55;
       } else if (c.material.emissive.getHex() === 0x2ea8ff) {
         c.material.emissive.set(0x000000);
         c.material.emissiveIntensity = 0;
@@ -118,7 +118,7 @@ export class CableManager {
     const c = this.cables.get(linkId);
     if (!c) return;
     c.material.emissive.set(colorHex);
-    c.material.emissiveIntensity = 0.75;
+    c.material.emissiveIntensity = 0.38;
   }
 
   clearPulse(linkId) {
