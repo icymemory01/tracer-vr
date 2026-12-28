@@ -42,6 +42,7 @@ body {
   font-size: 14px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
   overflow: hidden;
 }
 
@@ -55,6 +56,7 @@ select {
 
 button {
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .hidden {
@@ -2449,6 +2451,10 @@ button {
 
 /* ------------------------------- 响应式 ------------------------------- */
 
+.mobile-only {
+  display: none !important;
+}
+
 @media (max-width: 1440px) {
   .camera-hint {
     display: none;
@@ -2489,26 +2495,453 @@ button {
   .camera-hint {
     display: none;
   }
-  .top-btn svg {
-    display: none;
-  }
 }
 
+/* ------------------------------- 移动端（≤900px） ------------------------------- */
+
 @media (max-width: 900px) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  #app {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  #topbar {
+    height: 52px;
+    flex: 0 0 52px;
+    gap: 8px;
+    padding: 0 calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));
+  }
+
+  .brand {
+    min-width: 0;
+    gap: 0;
+  }
+
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+  }
+
+  .brand-text {
+    display: none;
+  }
+
+  .scenario-picker {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: stretch;
+    gap: 0;
+  }
+
+  .scenario-label {
+    display: none;
+  }
+
+  #scenario-select {
+    min-width: 0;
+    width: 100%;
+    height: 36px;
+    padding: 0 26px 0 10px;
+    font-size: 13px;
+    border-radius: 9px;
+    background-position:
+      calc(100% - 16px) 15px,
+      calc(100% - 10px) 15px,
+      0 0;
+  }
+
+  .top-actions {
+    gap: 4px;
+  }
+
+  .top-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+    border-radius: 10px;
+    flex: 0 0 38px;
+  }
+
+  .top-btn-label {
+    display: none;
+  }
+
+  .top-btn svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+
+  .top-sep {
+    display: none;
+  }
+
+  #btn-quiz,
+  #btn-help,
+  #btn-reset,
+  #btn-fullscreen {
+    display: none;
+  }
+
+  .mobile-only {
+    display: inline-flex !important;
+  }
+
+  #stage {
+    display: block;
+    position: relative;
+    height: calc(100vh - 52px);
+    height: calc(100dvh - 52px);
+    min-height: 0;
+  }
+
+  #center {
+    position: absolute;
+    inset: 0;
+  }
+
+  .side-panel {
+    position: fixed;
+    top: 52px;
+    bottom: 0;
+    z-index: 35;
+    width: auto;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+  }
+
+  #task-panel {
+    left: 0;
+    width: min(88vw, 352px);
+    border-right: 1px solid var(--line-2);
+    border-left: none;
+  }
+
+  #inspector {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    max-height: 72vh;
+    max-height: 72dvh;
+    z-index: 40;
+    border-left: none;
+    border-top: 1px solid var(--line-2);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -16px 44px rgba(0, 0, 0, 0.55);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  #inspector::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(140, 165, 195, 0.45);
+    margin: 6px auto 0;
+  }
+
+  #terminal {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 46vh;
+    height: 46dvh;
+    z-index: 45;
+    border-radius: 14px 14px 0 0;
+    overflow: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .hud-toolbar {
+    top: 10px;
+    left: 10px;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 11px;
+  }
+
+  .tool-btn {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    gap: 4px;
+  }
+
+  .tool-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .tool-sep {
+    margin: 0 1px;
+  }
+
+  .mode-hint {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    max-width: none;
+    padding: 8px 11px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .camera-hint {
+    display: none;
+  }
+
+  .hover-tip {
+    display: none !important;
+  }
+
+  .toast-stack {
+    top: 60px;
+    width: calc(100% - 20px);
+  }
+
+  .toast {
+    padding: 8px 12px;
+    font-size: 12.5px;
+  }
+
+  /* 触控友好尺寸，并避免 iOS 聚焦输入框时自动放大 */
+  .side-panel input,
+  .side-panel select,
+  #terminal-input {
+    font-size: 16px;
+  }
+
+  .field input,
+  .field select {
+    height: 42px;
+  }
+
+  .iface-row input {
+    height: 38px;
+    font-size: 16px;
+  }
+
+  .vlan-input {
+    height: 34px;
+    width: 68px;
+    font-size: 16px;
+  }
+
+  .route-add input {
+    height: 38px;
+    font-size: 16px;
+  }
+
+  .ping-form input {
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .btn {
+    height: 40px;
+  }
+
+  .btn-sm {
+    height: 34px;
+  }
+
+  .mini-btn {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .route-remove {
+    width: 34px;
+    height: 34px;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .dev-head {
+    padding: 12px 14px 11px;
+  }
+
+  .dev-name {
+    font-size: 16px;
+  }
+
+  .insp-body {
+    padding: 12px 14px calc(22px + env(safe-area-inset-bottom));
+  }
+
+  .panel-head {
+    padding: 14px 14px 12px;
+  }
+
+  .panel-inner {
+    padding: 14px 14px calc(26px + env(safe-area-inset-bottom));
+  }
+
+  .inspector-empty {
+    padding: 12px 14px 26px;
+  }
+
+  .empty-hero {
+    padding: 8px 6px 10px;
+  }
+
+  .terminal-head {
+    height: 40px;
+    padding: 0 10px;
+  }
+
+  .terminal-input-row {
+    height: 46px;
+    padding: 0 12px;
+  }
+
   .help-grid {
     grid-template-columns: 1fr;
   }
-  .side-panel {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    z-index: 12;
-    box-shadow: var(--shadow);
+
+  #modal-root {
+    padding: 10px;
   }
-  #task-panel {
-    left: 0;
+
+  .modal-card {
+    width: 100% !important;
+    max-height: 90vh;
+    max-height: 90dvh;
+    border-radius: 14px;
   }
-  #inspector {
-    right: 0;
+
+  .modal-head {
+    padding: 14px 14px 12px;
+    gap: 10px;
+  }
+
+  .modal-title {
+    font-size: 17px;
+  }
+
+  .modal-body {
+    padding: 12px 14px;
+  }
+
+  .modal-foot {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .modal-foot .btn {
+    flex: 1 1 auto;
+  }
+
+  .quiz-opt {
+    padding: 10px 11px;
+    font-size: 13.5px;
+  }
+
+  .mobile-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .mobile-menu-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    min-height: 56px;
+    padding: 11px 13px;
+    border-radius: 11px;
+    border: 1px solid var(--line-2);
+    background: rgba(15, 24, 37, 0.7);
+    color: #e2eefb;
+    text-align: left;
+  }
+
+  .mobile-menu-btn:active {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.1);
+  }
+
+  .mobile-menu-btn .mm-title {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .mobile-menu-btn .mm-desc {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .port-pick-hint {
+    font-size: 13px;
+    color: #c4d6e9;
+    line-height: 1.65;
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-radius: 10px;
+    padding: 9px 11px;
+    margin-bottom: 10px;
+  }
+
+  .port-pick-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .port-pick-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-height: 60px;
+    padding: 10px 11px;
+    border-radius: 11px;
+    background: #0c1624;
+    border: 1px solid #26384e;
+    color: #dbe9f8;
+    text-align: left;
+  }
+
+  .port-pick-btn:active {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: var(--accent);
+  }
+
+  .port-pick-btn .pp-name {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 14px;
+    color: #9fe0ff;
+  }
+
+  .port-pick-btn .pp-meta {
+    font-size: 12px;
+    color: #93a7bd;
+    line-height: 1.45;
+  }
+
+  .port-pick-btn.connected {
+    border-color: rgba(52, 211, 153, 0.35);
+  }
+
+  .port-pick-btn.is-from {
+    border-color: rgba(251, 191, 36, 0.6);
+    background: rgba(251, 191, 36, 0.08);
   }
 }

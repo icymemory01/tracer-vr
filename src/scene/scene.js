@@ -2,7 +2,8 @@
  * 3D 场景管理器：渲染器 / 相机 / 灯光 / 房间 / 设备 / 线缆 / 报文动画 / 拾取交互。
  * UI 通过回调与它解耦：
  *   onSelectDevice(deviceId|null)、onSelectLink(linkId|null)、
- *   onPortClick(deviceId, portId)、onHover(info|null, clientX, clientY)
+ *   onPortClick(deviceId, portId)、onCableDeviceTap(deviceId)（触屏连线：点设备弹端口选择器）、
+ *   onHover(info|null, clientX, clientY)
  */
 
 import * as THREE from 'three';
@@ -67,9 +68,11 @@ export class Scene3D {
     this.initialized = true;
     this.container = container;
     this.callbacks = callbacks;
+    // 触屏 / 窄屏设备：降低渲染负载，并启用触屏专用交互（端口选择器、大点击热区）
+    this.coarse = isCoarsePointer();
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.coarse ? 1.6 : 2));
     renderer.setSize(container.clientWidth || 960, container.clientHeight || 600);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -97,7 +100,8 @@ export class Scene3D {
     pmrem.dispose();
 
     // 相机与控制器
-    const camera = new THREE.PerspectiveCamera(44, (container.clientWidth || 960) / (container.clientHeight || 600), 0.05, 80);
+    const initAspect = (container.clientWidth || 960) / (container.clientHeight || 600);
+    const camera = new THREE.PerspectiveCamera(this.fovForAspect(initAspect), initAspect, 0.05, 80);
     camera.position.copy(VIEW_OVERVIEW.pos);
     this.camera = camera;
     const controls = new OrbitControls(camera, canvas);
@@ -108,7 +112,7 @@ export class Scene3D {
     controls.zoomSpeed = 0.8;
     controls.panSpeed = 0.7;
     controls.minDistance = 0.55;
-    controls.maxDistance = 10.5;
+    controls.maxDistance = this.coarse ? 12.5 : 10.5;
     controls.minPolarAngle = 0.12;
     controls.maxPolarAngle = Math.PI / 2 - 0.02;
     controls.minAzimuthAngle = -0.98;
@@ -125,7 +129,7 @@ export class Scene3D {
     key.position.set(-5.5, 6.6, 4.6);
     key.target.position.set(0, 0.6, -2.0);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.mapSize.set(this.coarse ? 1024 : 2048, this.coarse ? 1024 : 2048);
     key.shadow.camera.left = -7.6;
     key.shadow.camera.right = 7.6;
     key.shadow.camera.top = 6.6;
@@ -337,7 +341,8 @@ export class Scene3D {
           blending: THREE.AdditiveBlending,
         });
         const sprite = new THREE.Sprite(material);
-        sprite.scale.set(0.085, 0.085, 1);
+        const s0 = this.coarse ? 0.16 : 0.12;
+        sprite.scale.set(s0, s0, 1);
         sprite.position.copy(w.position).addScaledVector(w.normal, 0.055);
         sprite.renderOrder = 30;
         this.markerGroup.add(sprite);
@@ -349,15 +354,17 @@ export class Scene3D {
 
   applyMarkerHighlight() {
     const fromKey = this.cableFrom ? `${this.cableFrom.deviceId}|${this.cableFrom.portId}` : null;
+    const base = this.coarse ? 0.16 : 0.12;
+    const hi = this.coarse ? 0.26 : 0.2;
     for (const [key, m] of this.markers) {
       if (key === fromKey) {
         m.material.color.set(0xffb648);
         m.material.opacity = 1;
-        m.sprite.scale.set(0.13, 0.13, 1);
+        m.sprite.scale.set(hi, hi, 1);
       } else {
         m.material.color.set(0x38bdf8);
         m.material.opacity = 0.9;
-        m.sprite.scale.set(0.085, 0.085, 1);
+        m.sprite.scale.set(base, base, 1);
       }
     }
   }
@@ -455,6 +462,14 @@ export class Scene3D {
 
   handlePointerMove(e) {
     if (!this.renderer) return;
+    // 触屏没有悬停：拖动/点按时不要弹出悬停提示
+    if (e.pointerType === 'touch') {
+      if (this.hoverInfo) {
+        this.hoverInfo = null;
+        this.callbacks.onHover?.(null, 0, 0);
+      }
+      return;
+    }
     this.setRayFromEvent(e);
     const devHit = this.pickDevice();
     let info = null;
@@ -489,20 +504,56 @@ export class Scene3D {
   }
 
   handlePointerDown(e) {
-    if (e.button !== 0) return;
-    this.down = { x: e.clientX, y: e.clientY };
+    if (e.pointerType !== 'touch' && e.button !== 0) return;
+    this.down = { x: e.clientX, y: e.clientY, pointerType: e.pointerType || 'mouse' };
+  }
+
+  /** 触屏：按屏幕空间距离找最近的设备（方便手指点选较小的设备） */
+  pickDeviceNear(clientX, clientY, maxPx = 56) {
+    if (!this.topo || !this.renderer) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    let best = null;
+    let bestD = maxPx * maxPx;
+    for (const dev of this.topo.devices) {
+      const centerY = DESK_Y + (dev.type === 'pc' ? 0.42 : dev.type === 'switch' ? 0.06 : 0.12);
+      const p = new THREE.Vector3(dev.pos.x, centerY, dev.pos.z).project(this.camera);
+      if (p.z > 1 || p.z < -1) continue;
+      const sx = rect.left + (p.x * 0.5 + 0.5) * rect.width;
+      const sy = rect.top + (-p.y * 0.5 + 0.5) * rect.height;
+      const d = (sx - clientX) ** 2 + (sy - clientY) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = { deviceId: dev.id };
+      }
+    }
+    return best;
   }
 
   handlePointerUp(e) {
-    if (e.button !== 0 || !this.down) return;
+    if (!this.down) return;
+    if (e.pointerType !== 'touch' && e.button !== 0) return;
     const dx = e.clientX - this.down.x;
     const dy = e.clientY - this.down.y;
+    const pt = this.down.pointerType;
     this.down = null;
-    if (dx * dx + dy * dy > 36) return; // 拖动旋转，不算点击
+    const threshold = pt === 'touch' ? 144 : 36; // 触屏允许 12px 抖动，鼠标 6px
+    if (dx * dx + dy * dy > threshold) return; // 拖动旋转，不算点击
     if (!this.topo) return;
     this.setRayFromEvent(e);
+    const devHit = this.pickDevice();
+    const isTouch = pt === 'touch' || e.pointerType === 'touch';
+
     if (this.mode === 'cable') {
-      const devHit = this.pickDevice();
+      if (isTouch) {
+        // 触屏连线：直接点中 3D 端口热区则用该端口；否则点设备打开端口选择器（避免手指点不中小端口）
+        if (devHit?.portHit) {
+          this.callbacks.onPortClick?.(devHit.portHit.deviceId, devHit.portHit.portId);
+          return;
+        }
+        const devId = devHit?.deviceId || this.pickDeviceNear(e.clientX, e.clientY, 68)?.deviceId;
+        if (devId) this.callbacks.onCableDeviceTap?.(devId);
+        return;
+      }
       if (devHit?.portHit) {
         this.callbacks.onPortClick?.(devHit.portHit.deviceId, devHit.portHit.portId);
         return;
@@ -513,8 +564,14 @@ export class Scene3D {
       }
       return;
     }
-    const devHit = this.pickDevice();
-    if (devHit) {
+
+    if (isTouch && !devHit) {
+      const near = this.pickDeviceNear(e.clientX, e.clientY, 60);
+      if (near) {
+        this.callbacks.onSelectDevice?.(near.deviceId);
+        return;
+      }
+    } else if (devHit) {
       this.callbacks.onSelectDevice?.(devHit.deviceId);
       return;
     }
@@ -527,6 +584,12 @@ export class Scene3D {
   }
 
   /* ------------------------- 相机 ------------------------- */
+
+  /** 竖屏/窄屏时增大视角，保证在窄画面里也能看到整个机房 */
+  fovForAspect(aspect) {
+    if (aspect < 0.9) return 64;
+    return this.coarse ? 52 : 44;
+  }
 
   /** 根据当前拓扑与视口宽高比计算“全景”机位，保证本场景所有设备都在画面内 */
   computeOverview() {
@@ -541,11 +604,12 @@ export class Scene3D {
     const cx = (minX + maxX) / 2;
     const cz = (minZ + maxZ) / 2;
     const aspect = (this.container?.clientWidth || 960) / (this.container?.clientHeight || 600) || 1.6;
+    const narrow = aspect < 0.9;
     const fov = THREE.MathUtils.degToRad(this.camera?.fov || 44);
-    const needW = spanX + 3.9;
+    const needW = spanX + (narrow ? 2.8 : 3.9);
     let dist = needW / (2 * Math.tan(fov / 2) * aspect);
-    dist = THREE.MathUtils.clamp(dist, 6.0, 10.2);
-    const dir = new THREE.Vector3(0.035, 0.25, 0.968).normalize();
+    dist = THREE.MathUtils.clamp(dist, this.coarse ? 4.5 : 6.0, this.coarse ? 12.2 : 10.2);
+    const dir = (narrow ? new THREE.Vector3(0.03, 0.24, 0.97) : new THREE.Vector3(0.035, 0.25, 0.968)).normalize();
     const target = new THREE.Vector3(cx, 1.0, cz - 0.1);
     const pos = target.clone().addScaledVector(dir, dist);
     return { pos, target };
@@ -567,7 +631,9 @@ export class Scene3D {
     if (!this.topo) return;
     const dev = getDevice(this.topo, deviceId);
     if (!dev) return;
-    const times = dev.type === 'pc' ? 2.25 : 1.35;
+    const aspect = (this.container?.clientWidth || 960) / (this.container?.clientHeight || 600) || 1.6;
+    const narrowFactor = aspect < 0.9 ? 1.2 : 1;
+    const times = (dev.type === 'pc' ? 2.25 : 1.35) * narrowFactor;
     const target = new THREE.Vector3(dev.pos.x, DESK_Y + (dev.type === 'pc' ? 0.28 : 0.22), dev.pos.z);
     const pos = new THREE.Vector3(
       dev.pos.x + (dev.type === 'pc' ? -0.1 : 0.22),
@@ -673,7 +739,9 @@ export class Scene3D {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     if (!w || !h) return;
-    this.camera.aspect = w / h;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+    this.camera.fov = this.fovForAspect(aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   }
@@ -689,6 +757,15 @@ export class Scene3D {
 /* ------------------------------------------------------------------ */
 /* 辅助函数                                                             */
 /* ------------------------------------------------------------------ */
+
+function isCoarsePointer() {
+  try {
+    if (window.matchMedia?.('(pointer: coarse)').matches) return true;
+  } catch {
+    /* ignore */
+  }
+  return (window.innerWidth || 1000) <= 900;
+}
 
 function setLed(led, on, colorHex) {
   if (!led) return;

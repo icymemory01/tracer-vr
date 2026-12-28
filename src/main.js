@@ -1,3 +1,4 @@
+import './polyfills.js';
 import { Scene3D } from './scene/scene.js';
 import { App } from './app.js';
 import { UI } from './ui/ui.js';

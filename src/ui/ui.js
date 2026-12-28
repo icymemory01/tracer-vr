@@ -102,8 +102,30 @@ export class UI {
       btnHelp: $('btn-help'),
       btnReset: $('btn-reset'),
       btnFullscreen: $('btn-fullscreen'),
+      btnMore: $('btn-more'),
       btnTerminalClose: $('terminal-close'),
     };
+  }
+
+  /** 是否处于移动端（与 CSS 断点一致） */
+  isMobile() {
+    try {
+      return window.matchMedia('(max-width: 900px)').matches;
+    } catch {
+      return window.innerWidth <= 900;
+    }
+  }
+
+  /** 移动端：检查器作为底部面板，仅在有选中设备/线缆且终端未打开时显示 */
+  syncInspectorVisibility() {
+    const mobile = this.isMobile();
+    if (!mobile) {
+      this.el.inspector.classList.remove('hidden');
+      return;
+    }
+    const hasSelection = !!(this.app.getSelectedDevice() || this.app.getSelectedLink());
+    const show = hasSelection && !this.app.state.showTerminal;
+    this.el.inspector.classList.toggle('hidden', !show);
   }
 
   /* ------------------------------- 事件绑定 ------------------------------- */
@@ -119,6 +141,23 @@ export class UI {
     el.btnHelp.addEventListener('click', () => this.openHelpModal());
     el.btnReset.addEventListener('click', () => this.confirmReset());
     el.btnFullscreen.addEventListener('click', () => this.toggleFullscreen());
+    el.btnMore?.addEventListener('click', () => this.openMobileMenu());
+
+    // 横竖屏 / 窗口跨断点时，同步面板布局
+    this.lastMobile = this.isMobile();
+    window.addEventListener('resize', () => {
+      const mobile = this.isMobile();
+      if (mobile !== this.lastMobile) {
+        this.lastMobile = mobile;
+        if (mobile) {
+          app.state.showTaskPanel = false;
+          app.state.showTerminal = false;
+          this.el.hoverTip.classList.add('hidden');
+        }
+        this.updatePanels();
+        this.updateHint();
+      }
+    });
 
     // 3D HUD 工具栏
     el.toolbar.addEventListener('click', (e) => {
@@ -202,6 +241,7 @@ export class UI {
     this.el.terminal.classList.toggle('hidden', !showTerminal);
     this.el.btnTask.classList.toggle('active', showTask);
     this.el.btnTerminal.classList.toggle('active', showTerminal);
+    this.syncInspectorVisibility();
     requestAnimationFrame(() => {
       this.app.scene3d?.resize?.();
       if (showTerminal) this.scrollTerminalToBottom();
@@ -218,6 +258,21 @@ export class UI {
   updateHint() {
     const app = this.app;
     const el = this.el.modeHint;
+    if (this.isMobile()) {
+      el.classList.toggle('cable', app.state.mode === 'cable');
+      const from = app.state.cableFrom;
+      if (app.state.mode === 'cable') {
+        if (from) {
+          const dev = getDevice(app.topo, from.deviceId);
+          el.innerHTML = `连线模式：已选起点 <strong>${esc(dev?.name || '')} ${esc(dev ? portLabel(dev, from.portId) : '')}</strong>，请点击另一端设备并在弹出的端口列表中选择端口。`;
+        } else {
+          el.innerHTML = '连线模式：点击一台设备，在弹出的端口列表里选择端口；再点击另一端设备完成连接。';
+        }
+      } else {
+        el.innerHTML = '选择模式：点击设备配置参数，单指旋转视角，双指缩放 / 平移。';
+      }
+      return;
+    }
     if (app.state.mode === 'cable') {
       el.classList.add('cable');
       const from = app.state.cableFrom;
@@ -424,6 +479,7 @@ export class UI {
       html = dev ? this.renderDeviceInspector(dev) : this.renderEmptyInspector();
     }
     this.el.inspector.innerHTML = html;
+    if (this.isMobile()) this.syncInspectorVisibility();
   }
 
   renderEmptyInspector() {
@@ -905,7 +961,7 @@ export class UI {
 
   showHover(info, x, y) {
     const tip = this.el.hoverTip;
-    if (!info) {
+    if (!info || this.isMobile()) {
       tip.classList.add('hidden');
       return;
     }
@@ -1030,7 +1086,92 @@ export class UI {
     } else if (action === 'quiz-retry') {
       app.resetQuiz();
       this.openQuizModal();
+    } else if (action === 'pick-port') {
+      const devId = target.dataset.device;
+      const portId = target.dataset.port;
+      this.closeModal();
+      app.handlePortClick(devId, portId);
+    } else if (action === 'menu-quiz') {
+      this.closeModal();
+      this.openQuizModal();
+    } else if (action === 'menu-help') {
+      this.closeModal();
+      this.openHelpModal();
+    } else if (action === 'menu-reset') {
+      this.closeModal();
+      this.confirmReset();
+    } else if (action === 'menu-fullscreen') {
+      this.closeModal();
+      this.toggleFullscreen();
     }
+  }
+
+  /* ------------------------------- 移动端：更多菜单 / 端口选择器 ------------------------------- */
+
+  openMobileMenu() {
+    const body = `
+      <div class="mobile-menu">
+        <button type="button" class="mobile-menu-btn" data-action="menu-quiz">
+          <span class="mm-title">课后测验</span>
+          <span class="mm-desc">6 道形成性评价题，自动判分与逐题解析</span>
+        </button>
+        <button type="button" class="mobile-menu-btn" data-action="menu-help">
+          <span class="mm-title">使用帮助</span>
+          <span class="mm-desc">操作说明、触屏手势、终端命令与判定引擎说明</span>
+        </button>
+        <button type="button" class="mobile-menu-btn" data-action="menu-reset">
+          <span class="mm-title">重置本关</span>
+          <span class="mm-desc">清空当前场景的连线、配置、进度与诊断统计</span>
+        </button>
+        <button type="button" class="mobile-menu-btn" data-action="menu-fullscreen">
+          <span class="mm-title">全屏显示</span>
+          <span class="mm-desc">把 3D 机房铺满整个屏幕</span>
+        </button>
+      </div>
+    `;
+    this.openModal({ kicker: '更多', title: '更多操作', body, foot: '<button class="btn btn-ghost" data-action="close-modal">取消</button>' });
+  }
+
+  /**
+   * 触屏连线：点设备后弹出的大号端口选择器（避免手指点不中 3D 场景里的小端口）。
+   * @param {object} dev
+   */
+  openPortPicker(dev) {
+    const app = this.app;
+    const topo = app.topo;
+    const from = app.state.cableFrom;
+    const fromDev = from ? getDevice(topo, from.deviceId) : null;
+    const fromText = fromDev ? `${fromDev.name} ${portLabel(fromDev, from.portId)}` : '';
+    const buttons = dev.ports
+      .map((p) => {
+        const peer = devicePeer(topo, dev, p.id);
+        let meta = '';
+        if (dev.type === 'switch') {
+          meta = `VLAN ${p.vlan} · ${peer ? `已连接 ${peer.text}` : '未连接'}`;
+        } else if (dev.type === 'router') {
+          meta = `${p.ip ? `${p.ip} / ${p.mask}` : '未配置 IP'} · ${peer ? `已连接 ${peer.text}` : '未连接'}`;
+        } else {
+          meta = peer ? `已连接 ${peer.text}` : '未连接';
+        }
+        const isFrom = !!(from && from.deviceId === dev.id && from.portId === p.id);
+        return `
+          <button type="button" class="port-pick-btn ${peer ? 'connected' : ''} ${isFrom ? 'is-from' : ''}"
+                  data-action="pick-port" data-device="${esc(dev.id)}" data-port="${esc(p.id)}">
+            <span class="pp-name">${esc(p.label)}${isFrom ? ' · 起点' : ''}</span>
+            <span class="pp-meta">${esc(meta)}</span>
+          </button>`;
+      })
+      .join('');
+    const hint = from
+      ? `已选起点：<b>${esc(fromText)}</b>。请选择 <b>${esc(dev.name)}</b> 上的目标端口；选择同一设备的其他端口会提示，选择同一端口可取消起点。`
+      : `点击 <b>${esc(dev.name)}</b> 的一个端口作为连线起点，再点击另一台设备完成连接（已有连线的端口会被新连线替换）。`;
+    this.openModal({
+      kicker: '连线 · 选择端口',
+      title: `${dev.name} 的端口`,
+      sub: '触屏端口选择器',
+      body: `<div class="port-pick-hint">${hint}</div><div class="port-pick-grid">${buttons}</div>`,
+      foot: '<button class="btn btn-ghost" data-action="close-modal">取消</button>',
+    });
   }
 
   /* ------------------------------- 完成弹窗 ------------------------------- */

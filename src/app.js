@@ -62,6 +62,7 @@ export class App {
       onSelectDevice: (id) => this.selectDevice(id),
       onSelectLink: (id) => this.selectLink(id),
       onPortClick: (deviceId, portId) => this.handlePortClick(deviceId, portId),
+      onCableDeviceTap: (deviceId) => this.onCableDeviceTap(deviceId),
       onHover: (info, x, y) => this.ui.showHover(info, x, y),
     });
 
@@ -80,8 +81,9 @@ export class App {
     this.state.topo = this.resolveTopology(this.state.scenarioId);
     this.savedTopologies[this.state.scenarioId] = this.state.topo;
 
-    if (!saved) {
-      // 首次进入：默认展示“VLAN 隔离排查”演示任务，并自动显示终端以方便尝试命令
+    // 移动端默认收起侧栏与终端，让 3D 机房占满屏幕；需要的面板通过顶部按钮呼出
+    if (window.innerWidth <= 900) {
+      this.state.showTaskPanel = false;
       this.state.showTerminal = false;
     }
 
@@ -250,6 +252,9 @@ export class App {
     this.ui.renderInspector();
     this.ui.renderTaskPanel();
     this.ui.renderTerminal();
+    // 移动端：选中设备时自动收起任务抽屉，让检查器（底部面板）露出来
+    if (window.innerWidth <= 900 && this.state.showTaskPanel) this.state.showTaskPanel = false;
+    this.ui.updatePanels();
     this.updateTaskCompletion(false);
   }
 
@@ -259,6 +264,7 @@ export class App {
     this.scene3d.setSelection(null, this.state.selectedLinkId);
     this.ui.renderInspector();
     this.ui.renderTerminal();
+    this.ui.updatePanels();
     this.ui.updateToolbar();
   }
 
@@ -275,6 +281,14 @@ export class App {
     }
   }
 
+  /** 触屏连线：点设备后弹出端口选择器（避免手指难以点中 3D 里的小端口） */
+  onCableDeviceTap(deviceId) {
+    if (this.state.mode !== 'cable') return;
+    const dev = getDevice(this.state.topo, deviceId);
+    if (!dev) return;
+    this.ui.openPortPicker(dev);
+  }
+
   handlePortClick(deviceId, portId) {
     if (this.state.mode !== 'cable') return;
     const from = this.state.cableFrom;
@@ -282,6 +296,10 @@ export class App {
       this.state.cableFrom = { deviceId, portId };
       this.scene3d.setCableFrom(this.state.cableFrom);
       this.ui.updateHint();
+      if (this.ui.isMobile?.()) {
+        const dev = getDevice(this.state.topo, deviceId);
+        this.ui.toast(`已选择起点 ${dev?.name || ''} ${dev ? portLabel(dev, portId) : ''}，请点击另一端设备上的端口。`, 'info');
+      }
       return;
     }
     if (from.deviceId === deviceId && from.portId === portId) {
@@ -644,12 +662,23 @@ export class App {
 
   toggleTaskPanel() {
     this.state.showTaskPanel = !this.state.showTaskPanel;
+    // 移动端打开任务抽屉时，关闭检查器底部面板，避免两个面板互相遮挡
+    if (window.innerWidth <= 900 && this.state.showTaskPanel) {
+      this.state.selectedDeviceId = null;
+      this.state.selectedLinkId = null;
+      this.state.cableFrom = null;
+      this.scene3d.setSelection(null, null);
+      this.scene3d.setCableFrom(null);
+      this.ui.renderInspector();
+      this.ui.updateHint();
+    }
     this.save();
     this.ui.updatePanels();
   }
 
   toggleTerminal(force) {
     this.state.showTerminal = typeof force === 'boolean' ? force : !this.state.showTerminal;
+    if (window.innerWidth <= 900 && this.state.showTerminal) this.state.showTaskPanel = false;
     this.save();
     this.ui.updatePanels();
     if (this.state.showTerminal) this.ui.renderTerminal();
