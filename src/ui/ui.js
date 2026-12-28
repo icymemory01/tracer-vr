@@ -479,7 +479,23 @@ export class UI {
       html = dev ? this.renderDeviceInspector(dev) : this.renderEmptyInspector();
     }
     this.el.inspector.innerHTML = html;
-    if (this.isMobile()) this.syncInspectorVisibility();
+    if (this.isMobile()) {
+      // 移动端：底部面板顶部加一条“设备快速切换条”，无需关闭面板即可切换 PC / 交换机 / 路由器
+      if (app.getSelectedDevice() || app.getSelectedLink()) {
+        const selId = app.state.selectedDeviceId;
+        const chips = app.topo.devices
+          .map((d) => {
+            const dot = d.type === 'pc' ? '#38bdf8' : d.type === 'switch' ? '#34d399' : '#a78bfa';
+            return `<button type="button" class="mdb-chip ${d.id === selId ? 'active' : ''}" data-action="select-device" data-device="${esc(d.id)}"><span class="sw" style="background:${dot}"></span>${esc(d.name)}</button>`;
+          })
+          .join('');
+        this.el.inspector.insertAdjacentHTML(
+          'afterbegin',
+          `<div class="mobile-device-bar">${chips}<button type="button" class="mdb-chip mdb-close" data-action="deselect">✕ 收起</button></div>`,
+        );
+      }
+      this.syncInspectorVisibility();
+    }
   }
 
   renderEmptyInspector() {

@@ -2791,6 +2791,53 @@ button {
     padding: 14px 14px calc(26px + env(safe-area-inset-bottom));
   }
 
+  .mobile-device-bar {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 8px 10px 6px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .mobile-device-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mdb-chip {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 17px;
+    border: 1px solid var(--line-2);
+    background: rgba(12, 22, 36, 0.8);
+    color: #cfe0f3;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .mdb-chip .sw {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+
+  .mdb-chip.active {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.14);
+    color: #fff;
+  }
+
+  .mdb-chip.mdb-close {
+    margin-left: auto;
+    border-color: rgba(140, 165, 195, 0.35);
+    color: #a9bdd3;
+  }
+
   .inspector-empty {
     padding: 12px 14px 26px;
   }
