@@ -96,7 +96,7 @@ tracer-vr/
 ├─ deploy/                    # 服务器部署资料：Nginx 站点配置、一键部署脚本
 ├─ scripts/build_docx.py      # 由 Markdown 生成综合版 Word 作品文档（含截图）
 ├─ tests/                     # node:test 单元测试（ip / engine / commands）
-├─ docs/                      # 教学设计、开发文档、部署说明、AI 声明、分工、图片
+├─ docs/                      # 教学设计、开发文档、部署说明、AI 声明、分工、演示流程与答辩脚本、图片与 Word 文档
 ├─ vite.config.js             # 单文件构建配置
 └─ eslint.config.js
 ```
