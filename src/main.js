@@ -2,6 +2,7 @@ import './polyfills.js';
 import { Scene3D } from './scene/scene.js';
 import { App } from './app.js';
 import { UI } from './ui/ui.js';
+import { buildReport, renderReportHtml } from './core/report.js';
 
 function boot() {
   const scene3d = new Scene3D();
@@ -25,6 +26,7 @@ function boot() {
   // 便于调试与自动化检查
   window.__tracerApp = app;
   window.__tracerScene = scene3d;
+  window.__tracerReport = { buildReport, renderReportHtml };
 }
 
 if (document.readyState === 'loading') {

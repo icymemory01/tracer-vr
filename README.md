@@ -18,9 +18,10 @@
 - **6 个教学任务 + 自由实训**：同网段直连 → 经交换机联通 → VLAN 隔离排查 → 跨网段路由 → 静态路由互联 → 综合排障三连击；任务由系统自动检测，左栏实时打勾、记录诊断统计。
 - **类 Cisco IOS 终端**：`ipconfig`、`ping`、`show vlan brief`、`show ip interface brief`、`show ip route`、`show interfaces status`、`help`、`clear`，支持上下键翻历史。
 - **课后测验**：6 道形成性评价题（子网、VLAN、网关、最长前缀匹配、掩码误配、网络安全规范），自动判分与逐题解析。
-- **移动端可用**：手机 / 平板竖屏与横屏均已适配——顶栏紧凑化（任务 / 终端 / 更多 三个按钮）、“更多”菜单收纳测验/帮助/重置/全屏；任务面板为左侧抽屉；点按设备后从底部弹出配置面板（面板顶部有设备快速切换条，可一键在 PC / 交换机 / 路由器间切换）；连线改为“点设备 → 端口选择器”的大触控按钮，避免手指点不中小端口；单指旋转、双指缩放平移；移动端自动降低像素比与阴影分辨率，并为旧版 Safari 补了 Canvas `roundRect` 兼容。内置测试直接在 390×844 触屏模拟下通关任务 3。
-- **零依赖素材**：所有贴图（地板/木纹/面板丝印/白板/海报/机柜/天空/屏幕内容）均由 Canvas 程序化绘制；不依赖任何外部图片、字体文件或网络；构建产物为单个 `dist/index.html`（约 0.76 MB，离线可用）。
-- **可测试**：`node:test` 50 项单元测试全部通过；核心引擎（`src/core/`）纯函数、不依赖 DOM/three.js。
+- **实验过程记录与实验报告**：自动记录**每一步操作**——连线 / 断线、PC / 交换机 / 路由器配置、静态路由增删、终端命令、任务步骤完成与通关、测验提交；**错误与失败同样完整保留**（非法输入、同设备连线、错误命令、失败 ping 的阶段 / 原因码 / 建议、测验错题），从而保留“配错了 → 看原因 → 改配置 → 再 ping 通”的完整曲折过程。顶栏“报告”可查看统计、**薄弱知识点分析（供教师参考）**与过程时间线，填写学生姓名 / 班级 / 小组后，可**导出可打印的 HTML 实验报告（另存 PDF）**与 JSON 原始记录；支持清空记录重新开始。
+- **移动端可用**：手机 / 平板竖屏与横屏均已适配——顶栏紧凑化（任务 / 终端 / 更多 三个按钮）、“更多”菜单收纳测验 / **实验报告** / 帮助 / 重置 / 全屏；任务面板为左侧抽屉；点按设备后从底部弹出配置面板（面板顶部有设备快速切换条，可一键在 PC / 交换机 / 路由器间切换）；连线改为“点设备 → 端口选择器”的大触控按钮，避免手指点不中小端口；单指旋转、双指缩放平移；移动端自动降低像素比与阴影分辨率，并为旧版 Safari 补了 Canvas `roundRect` 兼容。内置测试直接在 390×844 触屏模拟下通关任务 3。
+- **零依赖素材**：所有贴图（地板/木纹/面板丝印/白板/海报/机柜/天空/屏幕内容）均由 Canvas 程序化绘制；不依赖任何外部图片、字体文件或网络；构建产物为单个 `dist/index.html`（约 0.80 MB，离线可用）。
+- **可测试**：`node:test` 58 项单元测试全部通过；核心引擎与报告生成（`src/core/`）为纯函数、不依赖 DOM/three.js。
 
 | 失败诊断 | 连通验证 |
 | --- | --- |
@@ -38,11 +39,15 @@
 | --- | --- |
 | ![移动端主界面](docs/images/10-mobile-main.png) | ![移动端端口选择器](docs/images/12-mobile-picker.png) |
 
+| 实验报告（记录每一步与错误） | 导出的 HTML 实验报告（可打印 / 另存 PDF） |
+| --- | --- |
+| ![实验报告](docs/images/14-report-modal.png) | ![导出报告](docs/images/15-report-export.png) |
+
 ## 🚀 快速开始
 
 ### 方式零：在线访问（手机 / 电脑均可）
 
-直接打开 [https://tracer-vr.wwyl-room.cn/](https://tracer-vr.wwyl-room.cn/)（HTTPS 已配置，HTTP 自动跳转 HTTPS）。手机端操作：点设备改配置；点左上“连线”后**点设备 → 在弹出的端口列表里选端口**；右上“⋯”菜单里有测验 / 帮助 / 重置 / 全屏。可将页面“添加到主屏幕”当作独立应用打开。
+直接打开 [https://tracer-vr.wwyl-room.cn/](https://tracer-vr.wwyl-room.cn/)（HTTPS 已配置，HTTP 自动跳转 HTTPS）。手机端操作：点设备改配置；点左上“连线”后**点设备 → 在弹出的端口列表里选端口**；右上“⋯”菜单里有测验 / **实验报告** / 帮助 / 重置 / 全屏。可将页面“添加到主屏幕”当作独立应用打开。
 
 ### 方式一：直接运行（推荐，零安装）
 
@@ -61,7 +66,7 @@ npm install          # 如网络慢可切换镜像：npm config set registry htt
 npm run dev          # 开发服务器：http://127.0.0.1:5173
 npm run build        # 生成单文件 dist/index.html
 npm run preview      # 预览构建产物
-npm test             # 50 项单元测试（node:test）
+npm test             # 58 项单元测试（node:test）
 npm run lint         # ESLint 9 检查
 ```
 
@@ -70,7 +75,7 @@ npm run lint         # ESLint 9 检查
 ```
 tracer-vr/
 ├─ index.html                 # 页面骨架（UI 容器，含移动端按钮与 meta）
-├─ dist/index.html            # 构建产物：单文件，离线双击运行（约 0.76 MB）
+├─ dist/index.html            # 构建产物：单文件，离线双击运行（约 0.80 MB）
 ├─ release/虚拟机房网络配置教学系统-3D.html   # 发布副本（中文文件名）
 ├─ src/
 │  ├─ main.js                 # 启动入口
@@ -83,7 +88,8 @@ tracer-vr/
 │  │  ├─ engine.js            # 可解释 Ping 引擎（L2/L3/回程/原因码）
 │  │  ├─ scenarios.js         # 场景预设（设备摆放、初始配置、故障注入）
 │  │  ├─ lessons.js           # 任务、检测原语、知识卡片、测验
-│  │  └─ commands.js          # 类 Cisco IOS 终端命令
+│  │  ├─ commands.js          # 类 Cisco IOS 终端命令
+│  │  └─ report.js            # 实验记录 → 报告数据 / 薄弱点 / 自包含 HTML 报告
 │  ├─ scene/                  # Three.js 3D 层
 │  │  ├─ scene.js             # 渲染器/相机/灯光/拾取/相机/报文/选择
 │  │  ├─ room.js              # 机房环境与装饰
@@ -95,7 +101,7 @@ tracer-vr/
 │  └─ ui/ui.js                # 任务面板 / 检查器 / 终端 / 弹窗
 ├─ deploy/                    # 服务器部署资料：Nginx 站点配置、一键部署脚本
 ├─ scripts/build_docx.py      # 由 Markdown 生成综合版 Word 作品文档（含截图）
-├─ tests/                     # node:test 单元测试（ip / engine / commands）
+├─ tests/                     # node:test 单元测试（ip / engine / commands / report）
 ├─ docs/                      # 教学设计、开发文档、部署说明、AI 声明、分工、演示流程与答辩脚本、图片与 Word 文档
 ├─ vite.config.js             # 单文件构建配置
 └─ eslint.config.js

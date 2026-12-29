@@ -23,6 +23,7 @@ import {
   FREE_GUIDE,
 } from './core/lessons.js';
 import { runCommand } from './core/commands.js';
+import { QUIZ_TOPICS } from './core/report.js';
 
 const STORAGE_KEY = 'tracer-vr:v1';
 const STORAGE_VERSION = 1;
@@ -46,10 +47,15 @@ export class App {
       completed: {},
       quiz: { answers: {}, submitted: false, score: 0 },
       lastPing: null,
+      // 实验过程记录：每一步操作、每一次错误/失败与修复过程
+      journal: [],
+      journalStart: null,
+      student: { name: '', cls: '', group: '' },
     };
     this.savedTopologies = {};
     this.linkSeq = 0;
     this.storageAvailable = true;
+    this.stepSnap = {};
   }
 
   /* ------------------------------ 初始化 ------------------------------ */
@@ -76,6 +82,15 @@ export class App {
       this.state.quiz = saved.quiz && typeof saved.quiz === 'object' ? saved.quiz : this.state.quiz;
       if (typeof saved.showTaskPanel === 'boolean') this.state.showTaskPanel = saved.showTaskPanel;
       if (typeof saved.showTerminal === 'boolean') this.state.showTerminal = saved.showTerminal;
+      if (Array.isArray(saved.journal)) this.state.journal = saved.journal.filter((e) => e && typeof e === 'object');
+      if (typeof saved.journalStart === 'number') this.state.journalStart = saved.journalStart;
+      if (saved.student && typeof saved.student === 'object') {
+        this.state.student = {
+          name: String(saved.student.name || ''),
+          cls: String(saved.student.cls || ''),
+          group: String(saved.student.group || ''),
+        };
+      }
     }
 
     this.state.topo = this.resolveTopology(this.state.scenarioId);
@@ -91,6 +106,17 @@ export class App {
     scene3d.setMode('select');
     this.ui.renderAll();
     this.ui.updatePanels();
+
+    // 读取已有进度作为步骤基线（不把“以前完成过的步骤”再次记为本次新完成）
+    this.syncStepSnapshot();
+    if (!this.state.journal.length) {
+      this.state.journalStart = Date.now();
+      this.log('system', true, `开始实验：${getScenarioMeta(this.state.scenarioId).title}`, {
+        detail: '从这一刻起，每一步操作、每一次错误与失败尝试都会自动记录；可在顶栏“报告”查看并导出实验报告。',
+      });
+    } else if (!this.state.journalStart) {
+      this.state.journalStart = this.state.journal[0].t || Date.now();
+    }
   }
 
   scenariosInclude(id) {
@@ -131,12 +157,82 @@ export class App {
       quiz: this.state.quiz,
       showTaskPanel: this.state.showTaskPanel,
       showTerminal: this.state.showTerminal,
+      journal: this.state.journal,
+      journalStart: this.state.journalStart,
+      student: this.state.student,
     };
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
       this.storageAvailable = false;
     }
+  }
+
+  /* ------------------------------ 实验过程记录 ------------------------------ */
+
+  /**
+   * 追加一条实验过程记录并持久化。
+   * @param {string} type system|cable|config|ping|terminal|step|task|quiz|error
+   * @param {boolean} ok 操作是否成功（失败 / 错误 / 不通 传 false）
+   * @param {string} text 操作或现象的一句话描述
+   * @param {object} [extra] category/label/code/detail/hint/fromName/targetIp/scenarioId
+   */
+  log(type, ok, text, extra = {}) {
+    const now = typeof extra.t === 'number' ? extra.t : Date.now();
+    const entry = {
+      t: now,
+      sid: extra.scenarioId || this.state.scenarioId,
+      type,
+      ok: ok !== false,
+      text: String(text || ''),
+    };
+    for (const key of ['category', 'label', 'code', 'detail', 'hint', 'fromName', 'targetIp']) {
+      if (extra[key] !== undefined && extra[key] !== null && extra[key] !== '') entry[key] = String(extra[key]);
+    }
+    if (!Array.isArray(this.state.journal)) this.state.journal = [];
+    this.state.journal.push(entry);
+    if (this.state.journal.length > 2000) this.state.journal.splice(0, this.state.journal.length - 2000);
+    if (!this.state.journalStart) this.state.journalStart = now;
+    this.save();
+    return entry;
+  }
+
+  logError(text, extra = {}) {
+    return this.log('error', false, text, {
+      category: '操作规范',
+      label: '操作 / 输入错误',
+      ...extra,
+    });
+  }
+
+  /** 清空实验记录（场景配置与进度保持不变），开始一次新的实验记录 */
+  clearJournal() {
+    this.state.journal = [];
+    this.state.journalStart = Date.now();
+    this.log('system', true, `开始新实验：${getScenarioMeta(this.state.scenarioId).title}`, {
+      detail: '已清空此前的实验记录（场景配置、连线与任务进度保持不变）。',
+    });
+    return this.state.journal;
+  }
+
+  /** 保存报告抬头中的学生信息 */
+  setStudent(values = {}) {
+    const cut = (v) => String(v || '').trim().slice(0, 30);
+    this.state.student = { name: cut(values.name), cls: cut(values.cls), group: cut(values.group) };
+    this.save();
+    return this.state.student;
+  }
+
+  /** 以当前进度为“已完成步骤”基线，避免把历史已完成步骤误记为新完成 */
+  syncStepSnapshot() {
+    if (!this.stepSnap) this.stepSnap = {};
+    const task = this.getTask();
+    if (!task) return;
+    const ev = evaluateTask(task, this.state.topo, {
+      history: this.getHistory(),
+      inspected: this.getInspected(),
+    });
+    this.stepSnap[task.id] = ev.steps.map((s) => !!s.ok);
   }
 
   /* ------------------------------ 便捷读取 ------------------------------ */
@@ -303,12 +399,28 @@ export class App {
       return;
     }
     if (from.deviceId === deviceId && from.portId === portId) {
+      const dev0 = getDevice(this.state.topo, deviceId);
+      this.log('cable', true, `取消连线起点：${dev0?.name || ''} ${dev0 ? portLabel(dev0, portId) : portId}`, {
+        detail: '再次点击已选起点端口即取消选择。',
+        category: '连线',
+        label: '连线操作',
+      });
       this.state.cableFrom = null;
       this.scene3d.setCableFrom(null);
       this.ui.updateHint();
       return;
     }
     if (from.deviceId === deviceId) {
+      const dev = getDevice(this.state.topo, deviceId);
+      const fromLabel = dev ? portLabel(dev, from.portId) : from.portId;
+      const toLabel = dev ? portLabel(dev, portId) : portId;
+      this.log('error', false, `连线失败：不能连接同一设备的两个端口（${dev?.name || ''} ${fromLabel} ↔ ${toLabel}）`, {
+        detail: 'PC 与路由器不做二层桥接，请分别连接到对端设备或交换机。',
+        hint: '选择另一台设备上的端口；在触屏端口选择器中可直接点“选择另一端设备”。',
+        category: '连线规则',
+        label: '同设备端口互连',
+        code: 'SAME_DEVICE',
+      });
       this.ui.toast('不能连接同一设备的两个端口：PC 与路由器不做二层桥接，请分别连接到对端设备或交换机。', 'warn');
       return;
     }
@@ -322,6 +434,12 @@ export class App {
     const fromPort = getPort(fromDev, from.portId);
     const toPort = getPort(toDev, to.portId);
     if (!fromDev || !toDev || !fromPort || !toPort) {
+      this.log('error', false, `连线失败：端口不存在（${from.deviceId}/${from.portId} ↔ ${to.deviceId}/${to.portId}）`, {
+        detail: '设备或端口数据缺失，无法建立连线。',
+        hint: '请重新选择设备与端口；必要时点击“重置本关”恢复场景。',
+        category: '连线规则',
+        label: '端口不存在',
+      });
       this.ui.toast('端口不存在，无法连线。', 'err');
       return;
     }
@@ -342,6 +460,11 @@ export class App {
     this.state.cableFrom = null;
     this.scene3d.setCableFrom(null);
     this.ui.updateHint();
+    this.log('cable', true, `连线：${fromDev.name} ${portLabel(fromDev, from.portId)} ↔ ${toDev.name} ${portLabel(toDev, to.portId)}`, {
+      detail: replaced ? '替换了端口上原有的连线' : '',
+      category: '连线',
+      label: '连线操作',
+    });
     const msg = `已连接 ${fromDev.name} ${portLabel(fromDev, from.portId)} ↔ ${toDev.name} ${portLabel(toDev, to.portId)}${replaced ? '（已替换原有连线）' : ''}`;
     this.afterTopologyChange({ toast: msg, kind: 'ok', links: true });
   }
@@ -354,6 +477,13 @@ export class App {
     const b = getDevice(topo, link.b.deviceId);
     topo.links = topo.links.filter((l) => l.id !== linkId);
     if (this.state.selectedLinkId === linkId) this.state.selectedLinkId = null;
+    if (a && b) {
+      this.log('cable', true, `断开网线：${a.name} ${portLabel(a, link.a.portId)} ↔ ${b.name} ${portLabel(b, link.b.portId)}`, {
+        detail: '两端端口恢复为未连接状态。',
+        category: '连线',
+        label: '连线操作',
+      });
+    }
     if (!silent && a && b) {
       this.afterTopologyChange({
         toast: `已断开 ${a.name} ${portLabel(a, link.a.portId)} ↔ ${b.name} ${portLabel(b, link.b.portId)}`,
@@ -379,10 +509,25 @@ export class App {
     const mask = String(values.mask || '').trim();
     const gateway = String(values.gateway || '').trim();
     const err = validatePcFields(ip, mask, gateway);
-    if (err) return { ok: false, error: err };
+    if (err) {
+      this.log('error', false, `配置 ${dev.name} 失败：${err}`, {
+        detail: `输入：IP ${ip || '空'} ｜ 掩码 ${mask || '空'} ｜ 网关 ${gateway || '空'}`,
+        hint: '按提示修正后重新点击“应用配置”。',
+        category: '配置校验',
+        label: 'PC 地址 / 掩码 / 网关',
+      });
+      return { ok: false, error: err };
+    }
+    const before = `IP ${dev.ip || '空'} / ${dev.mask || '空'} / 网关 ${dev.gateway || '空'}`;
     dev.ip = ip;
     dev.mask = mask;
     dev.gateway = gateway;
+    const after = `IP ${ip || '空'} / ${mask || '空'} / 网关 ${gateway || '空'}`;
+    this.log('config', true, `配置 ${dev.name}：${after}`, {
+      detail: before === after ? '配置未发生变化' : `修改前：${before}`,
+      category: '设备配置',
+      label: 'PC 地址配置',
+    });
     this.afterTopologyChange({ toast: `${dev.name} 配置已应用`, kind: 'ok' });
     return { ok: true };
   }
@@ -391,15 +536,34 @@ export class App {
     const dev = getDevice(this.state.topo, deviceId);
     if (!dev || dev.type !== 'switch') return { ok: false, error: '设备类型不符。' };
     const updates = [];
+    const beforeMap = {};
+    for (const port of dev.ports) beforeMap[port.id] = port.vlan;
     for (const port of dev.ports) {
       const raw = String(vlanMap[port.id] ?? '').trim();
       const n = Number(raw);
       if (!/^\d+$/.test(raw) || !Number.isInteger(n) || n < 1 || n > 4094) {
-        return { ok: false, error: `${port.label} 的 VLAN “${raw}” 无效：应为 1~4094 的整数。` };
+        const err = `${port.label} 的 VLAN “${raw}” 无效：应为 1~4094 的整数。`;
+        this.log('error', false, `配置 ${dev.name} VLAN 失败：${err}`, {
+          detail: `输入：${dev.ports.map((p) => `${p.label}=${vlanMap[p.id] ?? '空'}`).join('，')}`,
+          hint: 'VLAN 应为 1~4094 的整数，例如 10 或 1。',
+          category: '配置校验',
+          label: '交换机 VLAN 配置',
+        });
+        return { ok: false, error: err };
       }
       updates.push([port, n]);
     }
     for (const [port, n] of updates) port.vlan = n;
+    const changes = dev.ports
+      .filter((p) => beforeMap[p.id] !== p.vlan)
+      .map((p) => `${p.label}：${beforeMap[p.id]} → ${p.vlan}`);
+    this.log('config', true, `应用 ${dev.name} 端口 VLAN 配置`, {
+      detail: changes.length
+        ? `变更：${changes.join('，')}`
+        : `配置未发生变化（${dev.ports.map((p) => `${p.label}=${p.vlan}`).join('，')}）`,
+      category: '设备配置',
+      label: '交换机 VLAN 配置',
+    });
     this.afterTopologyChange({ toast: `${dev.name} 的 VLAN 配置已应用`, kind: 'ok' });
     return { ok: true };
   }
@@ -408,6 +572,9 @@ export class App {
     const dev = getDevice(this.state.topo, deviceId);
     if (!dev || dev.type !== 'router') return { ok: false, error: '设备类型不符。' };
     const updates = [];
+    const inputSummary = dev.ports
+      .map((p) => `${p.label}：${ifaceMap[p.id]?.ip || '空'}/${ifaceMap[p.id]?.mask || '空'}`)
+      .join('；');
     for (const port of dev.ports) {
       const ip = String(ifaceMap[port.id]?.ip || '').trim();
       const mask = String(ifaceMap[port.id]?.mask || '').trim();
@@ -416,16 +583,44 @@ export class App {
         continue;
       }
       if (!ip || !mask) {
-        return { ok: false, error: `${port.label}：IP 地址与子网掩码需同时填写，或同时留空。` };
+        const err = `${port.label}：IP 地址与子网掩码需同时填写，或同时留空。`;
+        this.log('error', false, `配置 ${dev.name} 接口失败：${err}`, {
+          detail: `输入：${inputSummary}`,
+          hint: '每个接口要么同时填写 IP 与掩码，要么同时留空。',
+          category: '配置校验',
+          label: '路由器接口配置',
+        });
+        return { ok: false, error: err };
       }
       const err = validateInterface(port.label, ip, mask);
-      if (err) return { ok: false, error: err };
+      if (err) {
+        this.log('error', false, `配置 ${dev.name} 接口失败：${err}`, {
+          detail: `输入：${inputSummary}`,
+          hint: '检查接口 IP 与掩码是否为合法的主机地址（不能用网络地址 / 广播地址）。',
+          category: '配置校验',
+          label: '路由器接口配置',
+        });
+        return { ok: false, error: err };
+      }
       updates.push([port, ip, mask]);
     }
+    const beforeMap = {};
+    for (const port of dev.ports) beforeMap[port.id] = port.ip ? `${port.ip}/${port.mask}` : '未配置';
     for (const [port, ip, mask] of updates) {
       port.ip = ip;
       port.mask = mask;
     }
+    const changes = dev.ports
+      .map((p) => {
+        const after = p.ip ? `${p.ip}/${p.mask}` : '未配置';
+        return beforeMap[p.id] !== after ? `${p.label}：${beforeMap[p.id]} → ${after}` : null;
+      })
+      .filter(Boolean);
+    this.log('config', true, `应用 ${dev.name} 接口配置`, {
+      detail: changes.length ? `变更：${changes.join('；')}` : '配置未发生变化',
+      category: '设备配置',
+      label: '路由器接口配置',
+    });
     this.afterTopologyChange({ toast: `${dev.name} 的接口配置已应用`, kind: 'ok' });
     return { ok: true };
   }
@@ -436,29 +631,46 @@ export class App {
     const net = String(values.network || '').trim();
     const mask = String(values.mask || '').trim();
     const nextHop = String(values.nextHop || '').trim();
+    const fail = (err, hint = '') => {
+      this.log('error', false, `在 ${dev.name} 添加静态路由失败：${err}`, {
+        detail: `输入：目标 ${net || '空'} / 掩码 ${mask || '空'} / 下一跳 ${nextHop || '空'}`,
+        hint: hint || '按提示修正三项后重新添加；下一跳必须是直连可达的路由器接口地址。',
+        category: '配置校验',
+        label: '静态路由配置',
+      });
+      return { ok: false, error: err };
+    };
     if (!net || !mask || !nextHop) {
-      return { ok: false, error: '请完整填写目标网段、子网掩码和下一跳地址。' };
+      return fail('请完整填写目标网段、子网掩码和下一跳地址。', '三个字段都必须填写。');
     }
     const netU = parseIp(net);
-    if (netU === null) return { ok: false, error: '目标网段格式不正确，应为网络地址（如 192.168.3.0）。' };
+    if (netU === null) return fail('目标网段格式不正确，应为网络地址（如 192.168.3.0）。', '例如 192.168.3.0。');
     const mi = parseMask(mask);
     if (!mi) {
-      return { ok: false, error: '子网掩码无效：应为连续的点分十进制形式（如 255.255.255.0；默认路由用 0.0.0.0）。' };
+      return fail('子网掩码无效：应为连续的点分十进制形式（如 255.255.255.0；默认路由用 0.0.0.0）。');
     }
     if (mi.prefix >= 1 && ((netU & mi.mask) >>> 0) !== netU) {
-      return { ok: false, error: `目标网段应为网络地址：按掩码 ${mask} 计算应填写 ${formatIp((netU & mi.mask) >>> 0)}。` };
+      return fail(
+        `目标网段应为网络地址：按掩码 ${mask} 计算应填写 ${formatIp((netU & mi.mask) >>> 0)}。`,
+        '目标网段要写网络地址（主机位全 0），例如 192.168.3.0/24。',
+      );
     }
     const nhU = parseIp(nextHop);
-    if (nhU === null) return { ok: false, error: '下一跳地址格式不正确。' };
+    if (nhU === null) return fail('下一跳地址格式不正确。', '例如 10.0.0.2 或 192.168.2.2。');
     if (nhU === 0 || isSpecialUseIp(nextHop)) {
-      return { ok: false, error: '下一跳地址不能是 0.0.0.0、环回、组播或保留地址。' };
+      return fail('下一跳地址不能是 0.0.0.0、环回、组播或保留地址。');
     }
     if ((dev.routes || []).some((r) => parseIp(r.network) === netU && parseMask(r.mask)?.mask === mi.mask)) {
-      return { ok: false, error: '该目标网段已存在静态路由，请先删除原有路由，再添加新的下一跳。' };
+      return fail('该目标网段已存在静态路由，请先删除原有路由，再添加新的下一跳。');
     }
     const normalized = { network: formatIp(netU), mask: formatIp(mi.mask), nextHop: formatIp(nhU) };
     if (!dev.routes) dev.routes = [];
     dev.routes.push(normalized);
+    this.log('config', true, `在 ${dev.name} 添加静态路由：${normalized.network}/${mi.prefix} → 下一跳 ${normalized.nextHop}`, {
+      detail: `目标网段 ${normalized.network} / 掩码 ${normalized.mask} / 下一跳 ${normalized.nextHop}`,
+      category: '设备配置',
+      label: '静态路由配置',
+    });
     this.afterTopologyChange({
       toast: `已在 ${dev.name} 添加静态路由 ${normalized.network}/${mi.prefix} → ${normalized.nextHop}`,
       kind: 'ok',
@@ -471,6 +683,10 @@ export class App {
     if (!dev || dev.type !== 'router') return;
     if (!dev.routes || index < 0 || index >= dev.routes.length) return;
     const [removed] = dev.routes.splice(index, 1);
+    this.log('config', true, `删除 ${dev.name} 的静态路由：${removed.network}/${removed.mask} → ${removed.nextHop}`, {
+      category: '设备配置',
+      label: '静态路由配置',
+    });
     this.afterTopologyChange({
       toast: `已删除 ${dev.name} 的静态路由 ${removed.network}/${removed.mask} → ${removed.nextHop}`,
       kind: 'info',
@@ -497,11 +713,23 @@ export class App {
   performPing(fromDeviceId, targetIp) {
     const fromDev = getDevice(this.state.topo, fromDeviceId);
     if (!fromDev) {
+      this.logError('ping 失败：未选择发起设备', {
+        detail: '尚未在 3D 场景中选择发起 ping 的设备。',
+        hint: '先点击一台 PC，再在“连通性测试”中输入目标地址。',
+        category: '操作规范',
+        label: '未选择设备',
+      });
       this.ui.toast('请先选择一台 PC。', 'warn');
       return;
     }
     const target = String(targetIp || '').trim();
     if (!target) {
+      this.logError(`ping 失败：${fromDev.name} 未填写目标地址`, {
+        detail: '目标 IP 为空。',
+        hint: '请输入目标 IP，例如 192.168.1.20。',
+        category: '操作规范',
+        label: '目标地址为空',
+      });
       this.ui.toast('请输入目标 IP 地址，例如 192.168.1.20。', 'warn');
       return;
     }
@@ -510,6 +738,18 @@ export class App {
   }
 
   handlePingResult(fromDeviceId, targetIp, res) {
+    const fromDev = getDevice(this.state.topo, fromDeviceId);
+    const fromName = fromDev?.name || fromDeviceId;
+    const outcome = res.ok ? '连通' : `不通（${res.category} / ${res.label}）`;
+    this.log('ping', res.ok, `ping ${targetIp}（${fromName} 发起）→ ${outcome}`, {
+      detail: res.reason || '',
+      hint: res.ok ? '' : res.hint || '',
+      code: res.code,
+      category: res.category,
+      label: res.label,
+      fromName,
+      targetIp,
+    });
     const hist = this.getHistory();
     hist.push({
       ok: res.ok,
@@ -535,6 +775,12 @@ export class App {
   runTerminalCommand(rawInput) {
     const deviceId = this.state.selectedDeviceId;
     if (!deviceId) {
+      this.logError('终端命令失败：未选择设备', {
+        detail: '在终端中输入命令前，需要先在 3D 场景中选择一台设备。',
+        hint: '先点击 PC / 交换机 / 路由器，再使用终端。',
+        category: '操作规范',
+        label: '终端未选设备',
+      });
       this.ui.toast('请先在 3D 场景中选择一台设备，再在终端中输入命令。', 'warn');
       return;
     }
@@ -551,10 +797,27 @@ export class App {
     buf.push(...out.lines);
     if (buf.length > 400) buf.splice(0, buf.length - 400);
     if (out.pingResult) {
+      // ping 命令的结果由 handlePingResult 以统一的“测试”记录写入实验记录，避免重复
       this.handlePingResult(deviceId, out.pingResult.targetIp, out.pingResult);
-    } else {
-      this.ui.renderTerminal();
+      return;
     }
+    const dev = getDevice(this.state.topo, deviceId);
+    const hasErr = out.lines.some((l) => l.cls === 'err');
+    const output = out.lines.map((l) => l.text).join('\n').slice(0, 600);
+    this.log(
+      'terminal',
+      !hasErr,
+      `终端（${dev?.name || deviceId}）$ ${input}`,
+      hasErr
+        ? {
+            detail: output,
+            hint: '输入 help 查看当前设备支持的命令。',
+            category: '终端命令',
+            label: '终端命令错误',
+          }
+        : { detail: output, category: '终端命令', label: '终端命令' },
+    );
+    this.ui.renderTerminal();
   }
 
   /* ------------------------------ 任务通关 ------------------------------ */
@@ -562,13 +825,35 @@ export class App {
   updateTaskCompletion(showModal = true) {
     const task = this.getTask();
     if (!task) return;
-    if (this.state.completed[task.id]) return;
     const ev = evaluateTask(task, this.state.topo, {
       history: this.getHistory(),
       inspected: this.getInspected(),
     });
-    if (!ev.completed) return;
+    if (!this.stepSnap) this.stepSnap = {};
+    const prev = this.stepSnap[task.id];
+    if (Array.isArray(prev)) {
+      // 任务步骤逐步达成：新增完成的步骤也进入实验记录，方便老师看到完整过程
+      ev.steps.forEach((s, i) => {
+        if (s.ok && !prev[i]) {
+          this.log('step', true, `步骤 ${i + 1} 完成：${s.title}`, {
+            detail: `当前进度：${ev.steps.filter((x) => x.ok).length}/${ev.steps.length} 步。`,
+            category: '任务步骤',
+            label: task.title,
+          });
+        }
+      });
+    }
+    this.stepSnap[task.id] = ev.steps.map((s) => !!s.ok);
+
+    const wasCompleted = !!this.state.completed[task.id];
+    if (!ev.completed || wasCompleted) return;
     this.state.completed[task.id] = true;
+    const doneCount = ev.steps.filter((s) => s.ok).length;
+    this.log('task', true, `完成任务：${task.title}（${doneCount}/${ev.steps.length} 步）`, {
+      detail: '所有步骤均已达标，Ping 引擎判定连通并已记录。',
+      category: '任务',
+      label: task.title,
+    });
     this.save();
     this.ui.renderTaskPanel();
     this.ui.renderScenarioSelect();
@@ -579,6 +864,7 @@ export class App {
 
   selectScenario(scenarioId) {
     if (!this.scenariosInclude(scenarioId) || scenarioId === this.state.scenarioId) return;
+    const prevTitle = getScenarioMeta(this.state.scenarioId).title;
     this.save();
     this.packetsCancel();
     this.state.scenarioId = scenarioId;
@@ -597,7 +883,12 @@ export class App {
     this.save();
     this.ui.renderAll();
     this.ui.updatePanels();
-    this.ui.toast(`已切换到：${getScenarioMeta(scenarioId).title}`, 'info');
+    this.syncStepSnapshot();
+    const nextTitle = getScenarioMeta(scenarioId).title;
+    this.log('system', true, `切换场景：${nextTitle}`, {
+      detail: `从「${prevTitle}」切换到「${nextTitle}」；后续操作将记录在新场景下。`,
+    });
+    this.ui.toast(`已切换到：${nextTitle}`, 'info');
   }
 
   resetScenario() {
@@ -623,6 +914,10 @@ export class App {
     this.scene3d.loadTopology(this.state.topo);
     this.ui.renderAll();
     this.ui.updatePanels();
+    this.syncStepSnapshot();
+    this.log('system', true, `重置本关：${meta.title}`, {
+      detail: '已清空当前场景的连线、配置、进度与诊断统计；此前的操作记录仍保留在实验记录中。',
+    });
     this.ui.toast(`已重置：${meta.title}`, 'ok');
   }
 
@@ -643,18 +938,37 @@ export class App {
   submitQuiz(answers) {
     let score = 0;
     const normalized = {};
+    const wrong = [];
     QUIZ.forEach((q, i) => {
       const a = answers[i];
       normalized[q.id] = a === undefined ? null : a;
       if (a === q.answer) score++;
+      else wrong.push({ i, q, chosen: a === undefined ? null : a });
     });
     this.state.quiz = { answers: normalized, submitted: true, score, at: Date.now() };
+    this.log('quiz', true, `提交课后测验：${score} / ${QUIZ.length} 分`, {
+      detail: wrong.length
+        ? `答错 ${wrong.length} 题：${wrong.map((w) => QUIZ_TOPICS[w.q.id] || `第 ${w.i + 1} 题`).join('、')}`
+        : '全部答对。',
+      category: '测验',
+      label: '课后测验',
+    });
+    for (const w of wrong) {
+      const chosenText = w.chosen === null || w.chosen === undefined ? '未作答' : w.q.options[w.chosen] ?? '未作答';
+      this.log('quiz', false, `测验第 ${w.i + 1} 题答错：${QUIZ_TOPICS[w.q.id] || '知识点'}`, {
+        detail: `题目：${w.q.question} ｜ 你的答案：${chosenText} ｜ 正确答案：${w.q.options[w.q.answer]}`,
+        hint: w.q.explanation,
+        category: '测验',
+        label: QUIZ_TOPICS[w.q.id] || `第 ${w.i + 1} 题`,
+      });
+    }
     this.save();
     return this.state.quiz;
   }
 
   resetQuiz() {
     this.state.quiz = { answers: {}, submitted: false, score: 0 };
+    this.log('system', true, '重置课后测验', { detail: '测验作答与得分已清空，可重新作答（历史测验记录保留在实验记录中）。' });
     this.save();
   }
 

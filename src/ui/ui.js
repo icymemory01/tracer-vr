@@ -18,6 +18,16 @@ import {
   pathDeviceNames,
 } from '../core/topology.js';
 import { parseMask } from '../core/ip.js';
+import {
+  buildReport,
+  renderReportHtml,
+  typeMeta,
+  fmtTime,
+  fmtElapsed,
+  fmtDuration,
+  safeFileName,
+  reportStamp,
+} from '../core/report.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -98,6 +108,7 @@ export class UI {
       modalCard: $('modal-card'),
       btnTask: $('btn-task'),
       btnTerminal: $('btn-terminal'),
+      btnReport: $('btn-report'),
       btnQuiz: $('btn-quiz'),
       btnHelp: $('btn-help'),
       btnReset: $('btn-reset'),
@@ -137,6 +148,7 @@ export class UI {
     el.scenarioSelect.addEventListener('change', () => app.selectScenario(el.scenarioSelect.value));
     el.btnTask.addEventListener('click', () => app.toggleTaskPanel());
     el.btnTerminal.addEventListener('click', () => app.toggleTerminal());
+    el.btnReport?.addEventListener('click', () => this.openReportModal());
     el.btnQuiz.addEventListener('click', () => this.openQuizModal());
     el.btnHelp.addEventListener('click', () => this.openHelpModal());
     el.btnReset.addEventListener('click', () => this.confirmReset());
@@ -1058,6 +1070,147 @@ export class UI {
     }, 3200);
   }
 
+  /* ------------------------------- 实验报告 ------------------------------- */
+
+  reportData() {
+    return buildReport(this.app.state, { url: window.location.href });
+  }
+
+  downloadFile(filename, content, mime) {
+    try {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      return true;
+    } catch (err) {
+      this.toast(`导出失败：${err?.message || err}`, 'err');
+      return false;
+    }
+  }
+
+  /** 导出可直接打印 / 另存 PDF 的完整 HTML 实验报告 */
+  exportReportHtml() {
+    const data = this.reportData();
+    const html = renderReportHtml(data);
+    const name = safeFileName(data.student.name || getScenarioMeta(this.app.state.scenarioId).title);
+    const filename = `实验报告-${name}-${reportStamp(data.generatedAt)}.html`;
+    if (this.downloadFile(filename, html, 'text/html;charset=utf-8')) {
+      this.toast(`已导出：${filename}（用浏览器打开后可打印或另存为 PDF）`, 'ok');
+    }
+  }
+
+  /** 导出原始实验过程记录（JSON），便于二次统计或教师批量分析 */
+  exportReportJson() {
+    const data = this.reportData();
+    const payload = {
+      app: '虚拟机房网络配置教学系统（3D）',
+      schema: 'tracer-vr-journal-v1',
+      generatedAt: data.generatedAt,
+      url: data.url,
+      student: data.student,
+      experimentStart: data.experimentStart,
+      experimentEnd: data.experimentEnd,
+      completed: this.app.state.completed,
+      quiz: this.app.state.quiz,
+      journal: data.journal,
+    };
+    const name = safeFileName(data.student.name || getScenarioMeta(this.app.state.scenarioId).title);
+    const filename = `实验过程记录-${name}-${reportStamp(data.generatedAt)}.json`;
+    if (this.downloadFile(filename, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8')) {
+      this.toast(`已导出：${filename}`, 'ok');
+    }
+  }
+
+  confirmClearJournal() {
+    this.openModal({
+      kicker: '清空记录',
+      title: '清空实验记录？',
+      body: `<div class="report-weak"><div class="weak-item"><span class="wk-count">!</span><div><div class="wk-label">将删除全部实验过程记录（含错误、失败 ping、测验记录）</div><div class="wk-detail">场景里的连线、设备配置与任务进度不会改变；清空后将立即开始一条新的实验记录。此操作不可恢复，如需保留请先导出报告或 JSON。</div></div></div></div>`,
+      foot: '<button class="btn btn-ghost" data-action="close-modal">取消</button><button class="btn btn-danger" data-action="report-clear-confirm">确认清空</button>',
+    });
+  }
+
+  reportTimelineHtml(data, limitPerScenario = 80) {
+    return data.scenarios
+      .map((s) => {
+        const entries = s.entries.length > limitPerScenario ? s.entries.slice(-limitPerScenario) : s.entries;
+        const note =
+          s.entries.length > limitPerScenario
+            ? `<div class="report-note">仅预览最近 ${limitPerScenario} 条（本场景共 ${s.entries.length} 条），完整记录请导出报告 / JSON。</div>`
+            : '';
+        const rows = entries
+          .map((e) => {
+            const meta = typeMeta(e.type);
+            const details = [];
+            if (e.detail) details.push(`<div class="re-detail">${esc(e.detail)}</div>`);
+            if (e.ok === false && e.hint) details.push(`<div class="re-hint">建议：${esc(e.hint)}</div>`);
+            return `<div class="report-entry ${e.ok === false ? 'bad' : ''}">
+              <div class="re-head"><span class="re-time">${esc(fmtTime(e.t))} · ${esc(fmtElapsed(e.t, data.experimentStart))}</span><span class="tag" style="border:1px solid var(--line-2);padding:0 6px;border-radius:6px;font-size:10.5px;color:#b9cbe0">${esc(meta.label)}</span><span class="re-result">${e.ok === false ? '✗ 失败 / 错误' : '✓ 完成'}</span></div>
+              <div class="re-text">${esc(e.text || '')}</div>
+              ${details.join('')}
+            </div>`;
+          })
+          .join('');
+        return `<div class="report-group-title">${esc(s.title)} · ${s.entries.length} 步 · 错误/失败 ${s.errorCount} 次${s.completed ? ' · ✓ 已完成' : ''}</div>${rows}${note}`;
+      })
+      .join('');
+  }
+
+  openReportModal() {
+    const data = this.reportData();
+    const o = data.overall;
+    const stu = data.student;
+    const weak = data.weakPoints.length
+      ? `<div class="report-weak">${data.weakPoints
+          .map(
+            (w) => `<div class="weak-item"><span class="wk-count">${w.count} 次</span><div><div class="wk-label">${esc(w.kind)} · ${esc(w.label)}</div><div class="wk-detail">${esc(w.advice || w.latestDetail || '')}</div></div></div>`,
+          )
+          .join('')}</div>`
+      : '<div class="report-empty">本次实验暂未出现 ping 失败、测验答错或操作错误。</div>';
+    const body = `
+      <div class="report-student">
+        <div class="field"><label>学生姓名</label><input id="report-name" maxlength="30" value="${esc(stu.name)}" placeholder="用于报告抬头" /></div>
+        <div class="field"><label>班级 / 学号</label><input id="report-cls" maxlength="30" value="${esc(stu.cls)}" placeholder="如：网络 2301 / 20230101" /></div>
+        <div class="field"><label>小组</label><input id="report-group" maxlength="30" value="${esc(stu.group)}" placeholder="如：第 3 组" /></div>
+        <button type="button" class="btn btn-ghost" data-action="report-save-student">保存信息</button>
+      </div>
+      <div class="report-summary">
+        <div class="report-stat"><div class="n">${o.entries}</div><div class="l">记录步数</div></div>
+        <div class="report-stat ${o.errors ? 'bad' : ''}"><div class="n">${o.errors}</div><div class="l">错误 / 失败</div></div>
+        <div class="report-stat ok"><div class="n">${o.pingOk}</div><div class="l">ping 连通</div></div>
+        <div class="report-stat ${o.pingFail ? 'bad' : ''}"><div class="n">${o.pingFail}</div><div class="l">ping 不通</div></div>
+        <div class="report-stat"><div class="n">${o.completedTasks}/${o.tasksTotal}</div><div class="l">完成任务</div></div>
+        <div class="report-stat"><div class="n">${data.quiz ? `${data.quiz.score}/${data.quiz.total}` : '未测'}</div><div class="l">测验得分</div></div>
+      </div>
+      <div class="report-section-title">薄弱知识点（按出现次数排序，供教师参考）</div>
+      ${weak}
+      <div class="report-section-title">完整过程记录（含错误与失败；失败条目以红色标出并附建议）</div>
+      <div class="report-timeline">${this.reportTimelineHtml(data)}</div>
+      <div class="report-note">共 ${data.journal.length} 步，用时 ${esc(fmtDuration(data.elapsedSec))}；记录保存在本浏览器本地，换设备请先导出报告。导出 HTML 后可直接打印或另存为 PDF。</div>
+    `;
+    const foot = `
+      <button class="btn btn-ghost" data-action="close-modal">关闭</button>
+      <button class="btn btn-ghost" data-action="report-clear">清空记录</button>
+      <button class="btn btn-ghost" data-action="report-export-json">导出 JSON</button>
+      <button class="btn btn-primary" data-action="report-export-html">导出实验报告 (HTML)</button>
+    `;
+    this.openModal({
+      kicker: '过程性评价 · 实验记录',
+      title: '实验报告',
+      sub: '记录每一步操作与错误，展示从“不通”到“连通”的完整过程',
+      body,
+      foot,
+      wide: true,
+    });
+  }
+
   /* ------------------------------- 弹窗 ------------------------------- */
 
   openModal({ kicker = '', title = '', sub = '', body = '', foot = '', wide = false }) {
@@ -1118,6 +1271,26 @@ export class UI {
       const portId = target.dataset.port;
       this.closeModal();
       app.handlePortClick(devId, portId);
+    } else if (action === 'menu-report' || action === 'menu-journal') {
+      this.closeModal();
+      this.openReportModal();
+    } else if (action === 'report-save-student') {
+      const nameEl = document.getElementById('report-name');
+      const clsEl = document.getElementById('report-cls');
+      const groupEl = document.getElementById('report-group');
+      app.setStudent({ name: nameEl?.value || '', cls: clsEl?.value || '', group: groupEl?.value || '' });
+      this.toast('学生信息已保存，将用于实验报告抬头。', 'ok');
+    } else if (action === 'report-export-html') {
+      this.exportReportHtml();
+    } else if (action === 'report-export-json') {
+      this.exportReportJson();
+    } else if (action === 'report-clear') {
+      this.confirmClearJournal();
+    } else if (action === 'report-clear-confirm') {
+      this.closeModal();
+      app.clearJournal();
+      this.openReportModal();
+      this.toast('实验记录已清空，并开始新的实验记录。', 'ok');
     } else if (action === 'menu-quiz') {
       this.closeModal();
       this.openQuizModal();
@@ -1141,6 +1314,10 @@ export class UI {
         <button type="button" class="mobile-menu-btn" data-action="menu-quiz">
           <span class="mm-title">课后测验</span>
           <span class="mm-desc">6 道形成性评价题，自动判分与逐题解析</span>
+        </button>
+        <button type="button" class="mobile-menu-btn" data-action="menu-report">
+          <span class="mm-title">实验报告</span>
+          <span class="mm-desc">查看每一步操作与错误（含失败 ping、测验错题），导出 HTML / JSON 报告</span>
         </button>
         <button type="button" class="mobile-menu-btn" data-action="menu-help">
           <span class="mm-title">使用帮助</span>

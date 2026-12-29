@@ -2449,6 +2449,191 @@ button {
   padding-left: 18px;
 }
 
+/* ------------------------------- 实验报告 ------------------------------- */
+
+.report-student {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.report-student .field {
+  margin-bottom: 0;
+}
+
+.report-student .btn {
+  height: 38px;
+}
+
+.report-summary {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.report-stat {
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: rgba(10, 18, 30, 0.55);
+}
+
+.report-stat .n {
+  font-size: 20px;
+  font-weight: 800;
+  color: #e9f5ff;
+  line-height: 1.2;
+}
+
+.report-stat .l {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.report-stat.bad .n {
+  color: var(--red);
+}
+
+.report-stat.ok .n {
+  color: var(--green);
+}
+
+.report-section-title {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #9db2c9;
+}
+
+.report-weak {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.weak-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid rgba(248, 113, 113, 0.25);
+  background: rgba(248, 113, 113, 0.06);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+
+.weak-item .wk-count {
+  flex: 0 0 auto;
+  font-weight: 800;
+  color: #fca5a5;
+  font-size: 12.5px;
+  padding-top: 1px;
+}
+
+.weak-item .wk-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e6f1fb;
+}
+
+.weak-item .wk-detail {
+  font-size: 12px;
+  color: #9cb0c5;
+  line-height: 1.5;
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.report-empty {
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  background: rgba(52, 211, 153, 0.06);
+  color: #a7f3d0;
+  border-radius: 9px;
+  padding: 9px 11px;
+  font-size: 12.5px;
+}
+
+.report-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.report-group-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #bcd3e8;
+  margin: 10px 0 4px;
+}
+
+.report-entry {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(9, 16, 27, 0.45);
+  border-left: 3px solid #2a3f57;
+}
+
+.report-entry.bad {
+  background: rgba(248, 113, 113, 0.06);
+  border-left-color: var(--red);
+}
+
+.report-entry .re-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.report-entry .re-time {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #7f95ad;
+}
+
+.report-entry .re-result {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #7ee2b8;
+}
+
+.report-entry.bad .re-result {
+  color: #fca5a5;
+}
+
+.report-entry .re-text {
+  font-size: 12.5px;
+  color: #dce9f7;
+  margin-top: 3px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.report-entry .re-detail {
+  font-size: 11.5px;
+  color: #93a7bd;
+  margin-top: 2px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.report-entry .re-hint {
+  font-size: 11.5px;
+  color: #f4c67a;
+  margin-top: 2px;
+  line-height: 1.5;
+}
+
+.report-note {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
 /* ------------------------------- 响应式 ------------------------------- */
 
 .mobile-only {
@@ -2489,10 +2674,50 @@ button {
   #inspector {
     width: 288px;
   }
+  .brand {
+    min-width: 0;
+  }
+  .brand-text {
+    min-width: 0;
+  }
+  .brand-title {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .brand-sub {
     display: none;
   }
   .camera-hint {
+    display: none;
+  }
+  .scenario-label {
+    display: none;
+  }
+  #scenario-select {
+    min-width: 180px;
+  }
+  .top-actions {
+    gap: 4px;
+  }
+  .top-btn {
+    width: 36px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+    flex: 0 0 36px;
+  }
+  .top-btn-label {
+    display: none;
+  }
+  .top-btn svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+  .top-sep {
     display: none;
   }
 }
@@ -2583,6 +2808,7 @@ button {
     display: none;
   }
 
+  #btn-report,
   #btn-quiz,
   #btn-help,
   #btn-reset,
@@ -2998,5 +3224,32 @@ button {
   .port-pick-btn.is-from {
     border-color: rgba(251, 191, 36, 0.6);
     background: rgba(251, 191, 36, 0.08);
+  }
+
+  .report-student {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .report-student .btn {
+    width: 100%;
+  }
+
+  .report-student input {
+    font-size: 16px;
+  }
+
+  .report-summary {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .report-stat {
+    padding: 6px 8px;
+  }
+
+  .report-stat .n {
+    font-size: 17px;
   }
 }
