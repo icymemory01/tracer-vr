@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实验报告 · 演示同学</title>
+<style>
+  :root { --navy:#0b305b; --blue:#0e7490; --ink:#1f2a37; --muted:#596b7e; --line:#d7e1ec; --bg:#f4f7fb; --ok:#15803d; --bad:#b91c1c; --warn:#b45309; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Noto Sans CJK SC",Arial,sans-serif; font-size:13px; line-height:1.65; }
+  .page { max-width: 1020px; margin: 0 auto; background:#fff; padding: 30px 38px 44px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; background:#0b305b; color:#dceaf8; padding:10px 14px; border-radius:8px; margin-bottom:18px; font-size:12px; }
+  .toolbar button { background:#1ea7e8; border:0; color:#04111e; font-weight:700; padding:8px 16px; border-radius:6px; cursor:pointer; font-size:13px; }
+  .toolbar button:hover { background:#54c1f3; }
+  h1 { font-size:26px; margin:6px 0 4px; color:var(--navy); letter-spacing:1px; }
+  .sub { color:var(--blue); font-weight:700; font-size:15px; margin-bottom:2px; }
+  .tiny { color:var(--muted); font-size:11.5px; }
+  h2 { font-size:16px; color:var(--navy); margin:24px 0 8px; padding-bottom:4px; border-bottom:2px solid #1f6fb2; }
+  h3 { font-size:14px; color:var(--blue); margin:18px 0 6px; }
+  table { width:100%; border-collapse:collapse; margin:6px 0 10px; }
+  th, td { border:1px solid var(--line); padding:6px 8px; vertical-align:top; text-align:left; word-break:break-word; }
+  th { background:#0b305b; color:#fff; font-weight:700; }
+  tr { page-break-inside: avoid; }
+  .meta td { width:auto; }
+  .meta td.k { background:#eef5fb; font-weight:700; width:110px; color:var(--navy); white-space:nowrap; }
+  .cards { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin:12px 0 4px; }
+  .card { border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fbfdff; }
+  .card .n { font-size:20px; font-weight:800; color:var(--navy); line-height:1.25; }
+  .card .l { font-size:11px; color:var(--muted); }
+  .card.bad .n { color:var(--bad); }
+  .card.ok .n { color:var(--ok); }
+  .pill { display:inline-block; border-radius:10px; padding:1px 8px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .pill.ok { background:#e7f7ee; color:#14532d; }
+  .pill.bad { background:#fdecec; color:#7f1d1d; }
+  .pill.info { background:#e8f4fd; color:#0c4a6e; }
+  .tag { display:inline-block; border-radius:6px; padding:1px 7px; font-size:11px; background:#eef3f9; color:#23405e; white-space:nowrap; }
+  .tag.error { background:#fdecec; color:#991b1b; }
+  .tag.ping { background:#e8f4fd; color:#075985; }
+  .tag.config { background:#eefaf3; color:#166534; }
+  .tag.task { background:#f3ecff; color:#5b21b6; }
+  .tag.quiz { background:#fff7e6; color:#92400e; }
+  .time { font-family:Consolas,"SFMono-Regular",Menlo,monospace; font-size:11.5px; color:#475569; white-space:nowrap; }
+  .el { font-family:Consolas,"SFMono-Regular",Menlo,monospace; font-size:11px; color:#64748b; white-space:nowrap; }
+  .rec { font-weight:600; }
+  .detail { color:#475569; font-size:12px; margin-top:2px; }
+  .hint { color:#92400e; font-size:12px; margin-top:2px; }
+  .ok-text { color:var(--ok); font-weight:700; }
+  .bad-text { color:var(--bad); font-weight:700; }
+  .note { background:#eef5fb; border-left:4px solid #1f6fb2; padding:8px 12px; border-radius:0 6px 6px 0; color:#23405e; font-size:12.5px; margin:8px 0; }
+  .entry-bad td { background:#fffafa; }
+  .entry-ok td { background:#ffffff; }
+  .muted { color:var(--muted); }
+  .footer { margin-top:26px; padding-top:10px; border-top:1px solid var(--line); color:var(--muted); font-size:11.5px; }
+  @media (max-width: 860px) {
+    .page { padding:16px 12px 26px; }
+    .cards { grid-template-columns:repeat(3,1fr); }
+  }
+  @media print {
+    @page { size: A4; margin: 12mm 10mm; }
+    body { background:#fff; font-size:11px; }
+    .page { max-width:none; padding:0; }
+    .toolbar, .no-print { display:none !important; }
+    h1 { font-size:22px; }
+    h2 { font-size:14px; margin-top:16px; }
+    th { background:#0b305b !important; color:#fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .card, .pill, .tag, .note { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    a { color:inherit; text-decoration:none; }
+  }
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="toolbar no-print">
+    <span>实验报告已生成 · 可打印或另存为 PDF 交给老师；原始记录（含错误、失败 ping 与测验错题）均已保留。</span>
+    <span><button type="button" onclick="window.print()">🖨 打印 / 另存为 PDF</button></span>
+  </div>
+
+  <h1>实验报告</h1>
+  <div class="sub">虚拟机房网络配置教学系统（3D）· 网络连通性配置与排障</div>
+  <div class="tiny">本报告自动记录实验的每一步操作、每一次错误与失败尝试，以及从“不通”到“连通”的修复过程，用于过程性评价与教学诊断。</div>
+
+  <h2>基本信息</h2>
+  <table class="meta"><tbody><tr><td class="k">学生姓名</td><td>演示同学</td></tr><tr><td class="k">班级 / 学号</td><td>网络 2301 / 20230101</td></tr><tr><td class="k">小组</td><td>第 3 组</td></tr><tr><td class="k">实验时间</td><td>2027-01-02 10:05:39 ~ 2027-01-02 10:05:46（用时 6 秒）</td></tr><tr><td class="k">导出时间</td><td>2027-01-02 10:05:46</td></tr><tr><td class="k">实验平台</td><td>虚拟机房网络配置教学系统（3D）· 单文件离线 / 在线 HTTPS</td></tr><tr><td class="k">访问地址</td><td>https://tracer-vr.wwyl-room.cn/</td></tr></tbody></table>
+  
+    <div class="cards">
+      <div class="card"><div class="n">16</div><div class="l">记录步数</div></div>
+      <div class="card bad"><div class="n">5</div><div class="l">错误 / 失败</div></div>
+      <div class="card ok"><div class="n">1</div><div class="l">ping 连通</div></div>
+      <div class="card bad"><div class="n">1</div><div class="l">ping 不通</div></div>
+      <div class="card"><div class="n">1/6</div><div class="l">完成任务</div></div>
+      <div class="card"><div class="n">5/6</div><div class="l">测验得分</div></div>
+    </div>
+
+  <h2>一、薄弱知识点分析（供教师参考）</h2>
+  <table>
+      <thead><tr><th style="width:88px">类型</th><th style="width:190px">知识点 / 现象</th><th style="width:52px">次数</th><th>主要表现与建议</th></tr></thead>
+      <tbody>
+      <tr>
+            <td><span class="tag ping">ping 失败</span></td>
+            <td><b>VLAN 不一致</b></td>
+            <td style="text-align:center"><b>1</b></td>
+            <td>分类：VLAN 隔离<br>最近一次：PC0 无法二层送达 192.168.1.20（PC1）：物理链路已连通，但 VLAN 不一致：SW1 的 Fa0/1（VLAN 10） 与 SW1 的 Fa0/2（VLAN 20） 不在同一个 VLAN，交换机不会把数据帧从一个 VLAN 转发到另一个 VLAN<br>建议：请到交换机配置面板，把同一路径上的端口划入相同的 VLAN（例如都设为 VLAN 10）。<div class="detail muted">出现在：任务 3 · VLAN 隔离排查</div></td>
+          </tr><tr>
+            <td><span class="tag quiz">测验答错</span></td>
+            <td><b>VLAN 隔离</b></td>
+            <td style="text-align:center"><b>1</b></td>
+            <td>分类：测验<br>最近一次：题目：两台 PC 的 IP 在同一网段，都接到同一台交换机上，但两个端口分别属于 VLAN 10 与 VLAN 20，也没有三层设备。ping 的结果是？ ｜ 你的答案：能通，因为交换机有 MAC 地址表 ｜ 正确答案：不能通：两个端口不在同一 VLAN，交换机不会跨 VLAN 转发<br>建议：交换机的每个 access 端口只属于一个 VLAN，数据帧只能在同一 VLAN 内转发；跨 VLAN 通信需要路由器（或三层交换机）转发。<div class="detail muted">出现在：任务 3 · VLAN 隔离排查</div></td>
+          </tr><tr>
+            <td><span class="tag error">操作 / 输入错误</span></td>
+            <td><b>同设备端口互连</b></td>
+            <td style="text-align:center"><b>1</b></td>
+            <td>分类：连线规则<br>最近一次：PC 与路由器不做二层桥接，请分别连接到对端设备或交换机。<br>建议：选择另一台设备上的端口；在触屏端口选择器中可直接点“选择另一端设备”。<div class="detail muted">出现在：任务 3 · VLAN 隔离排查</div></td>
+          </tr><tr>
+            <td><span class="tag error">操作 / 输入错误</span></td>
+            <td><b>终端命令错误</b></td>
+            <td style="text-align:center"><b>1</b></td>
+            <td>分类：终端命令<br>最近一次：设备 PC0 不是交换机，没有 VLAN 表。<br>建议：输入 help 查看当前设备支持的命令。<div class="detail muted">出现在：任务 3 · VLAN 隔离排查</div></td>
+          </tr><tr>
+            <td><span class="tag error">操作 / 输入错误</span></td>
+            <td><b>PC 地址 / 掩码 / 网关</b></td>
+            <td style="text-align:center"><b>1</b></td>
+            <td>分类：配置校验<br>最近一次：输入：IP 999.1.1.1 ｜ 掩码 255.255.255.0 ｜ 网关 空<br>建议：按提示修正后重新点击“应用配置”。<div class="detail muted">出现在：任务 3 · VLAN 隔离排查</div></td>
+          </tr>
+      </tbody>
+    </table>
+
+  <h2>二、实验中的波折与修复</h2>
+  <table>
+      <thead><tr><th style="width:150px">场景</th><th>目标</th><th style="width:52px">尝试</th><th style="width:52px">失败</th><th>首次失败原因</th><th style="width:90px">最终结果</th></tr></thead>
+      <tbody>
+      <tr>
+            <td>任务 3 · VLAN 隔离排查</td>
+            <td><span class="time">192.168.1.20</span> <span class="muted">（从 PC0 发起）</span></td>
+            <td style="text-align:center">2</td>
+            <td style="text-align:center">1</td>
+            <td>VLAN 不一致<div class="detail">PC0 无法二层送达 192.168.1.20（PC1）：物理链路已连通，但 VLAN 不一致：SW1 的 Fa0/1（VLAN 10） 与 SW1 的 Fa0/2（VLAN 20） 不在同一个 VLAN，交换机不会把数据帧从一个 VLAN 转发到另一个 VLAN</div><div class="hint">建议：请到交换机配置面板，把同一路径上的端口划入相同的 VLAN（例如都设为 VLAN 10）。</div></td>
+            <td><span class="pill ok">✓ 已连通</span></td>
+          </tr>
+      </tbody>
+    </table>
+    <div class="note">“失败 → 修改 → 再测试 → 连通”的完整过程已逐条记录在下方时间线中，可据此看出排障思路与薄弱环节。</div>
+
+  <h2>三、达标情况与课后测验</h2>
+  <table>
+    <thead><tr><th>教学任务</th><th style="width:120px">状态</th></tr></thead>
+    <tbody><tr><td>任务 1 · 同网段直连</td><td><span class="pill info">未完成</span></td></tr><tr><td>任务 2 · 经交换机连通</td><td><span class="pill info">未完成</span></td></tr><tr><td>任务 3 · VLAN 隔离排查</td><td><span class="pill ok">✓ 已完成</span></td></tr><tr><td>任务 4 · 跨网段路由</td><td><span class="pill info">未完成</span></td></tr><tr><td>任务 5 · 静态路由互联</td><td><span class="pill info">未完成</span></td></tr><tr><td>任务 6 · 综合排障挑战</td><td><span class="pill info">未完成</span></td></tr></tbody>
+  </table>
+  
+      <h3>课后测验：5 / 6 分</h3>
+      <h3>答错题目与解析</h3>
+         <table>
+           <thead><tr><th style="width:40px">题号</th><th style="width:150px">知识点</th><th>题目 / 你的答案 / 正确答案</th><th style="width:240px">解析</th></tr></thead>
+           <tbody>
+           <tr>
+                 <td>Q2</td>
+                 <td><b>VLAN 隔离</b></td>
+                 <td>两台 PC 的 IP 在同一网段，都接到同一台交换机上，但两个端口分别属于 VLAN 10 与 VLAN 20，也没有三层设备。ping 的结果是？<div class="detail"><span class="bad-text">你的答案：</span>能通，因为交换机有 MAC 地址表</div><div class="detail"><span class="ok-text">正确答案：</span>不能通：两个端口不在同一 VLAN，交换机不会跨 VLAN 转发</div></td>
+                 <td>交换机的每个 access 端口只属于一个 VLAN，数据帧只能在同一 VLAN 内转发；跨 VLAN 通信需要路由器（或三层交换机）转发。</td>
+               </tr>
+           </tbody>
+         </table>
+
+  <h2>四、完整实验过程记录（按场景，含错误与失败）</h2>
+  <h3>任务 3 · VLAN 隔离排查 <span class="muted" style="font-weight:400">· 16 步 · 错误/失败 5 次 · ✓ 已完成</span></h3>
+        <table>
+          <thead><tr>
+            <th style="width:34px">#</th><th style="width:62px">时间</th><th style="width:44px">用时</th>
+            <th style="width:56px">类型</th><th style="width:58px">结果</th><th>操作 / 现象</th><th style="width:210px">说明与建议</th>
+          </tr></thead>
+          <tbody><tr class="entry-ok">
+    <td>1</td>
+    <td class="time">10:05:39</td>
+    <td class="el">+0:00</td>
+    <td><span class="tag sys">系统</span></td>
+    <td><span class="pill info">✓ 完成</span></td>
+    <td><div class="rec">开始实验：任务 3 · VLAN 隔离排查</div></td>
+    <td><div class="detail">从这一刻起，每一步操作、每一次错误与失败尝试都会自动记录；可在顶栏“报告”查看并导出实验报告。</div></td>
+  </tr><tr class="entry-bad">
+    <td>2</td>
+    <td class="time">10:05:43</td>
+    <td class="el">+0:03</td>
+    <td><span class="tag ping">测试</span></td>
+    <td><span class="pill bad">✗ 不通</span></td>
+    <td><div class="rec">ping 192.168.1.20（PC0 发起）→ 不通（VLAN 隔离 / VLAN 不一致）</div></td>
+    <td><div class="detail">PC0 无法二层送达 192.168.1.20（PC1）：物理链路已连通，但 VLAN 不一致：SW1 的 Fa0/1（VLAN 10） 与 SW1 的 Fa0/2（VLAN 20） 不在同一个 VLAN，交换机不会把数据帧从一个 VLAN 转发到另一个 VLAN</div><div class="hint">建议：请到交换机配置面板，把同一路径上的端口划入相同的 VLAN（例如都设为 VLAN 10）。</div><div class="detail muted">原因码：VLAN_MISMATCH</div></td>
+  </tr><tr class="entry-ok">
+    <td>3</td>
+    <td class="time">10:05:43</td>
+    <td class="el">+0:03</td>
+    <td><span class="tag step">步骤</span></td>
+    <td><span class="pill info">✓ 完成</span></td>
+    <td><div class="rec">步骤 1 完成：先在 PC0 上 ping 192.168.1.20，阅读诊断报告中的失败原因</div></td>
+    <td><div class="detail">当前进度：1/4 步。</div></td>
+  </tr><tr class="entry-bad">
+    <td>4</td>
+    <td class="time">10:05:43</td>
+    <td class="el">+0:04</td>
+    <td><span class="tag error">错误</span></td>
+    <td><span class="pill bad">✗ 失败</span></td>
+    <td><div class="rec">配置 PC0 失败：IP 地址格式不正确：应为 4 段 0~255 的数字（如 192.168.1.10），且不能有前导 0。</div></td>
+    <td><div class="detail">输入：IP 999.1.1.1 ｜ 掩码 255.255.255.0 ｜ 网关 空</div><div class="hint">建议：按提示修正后重新点击“应用配置”。</div></td>
+  </tr><tr class="entry-ok">
+    <td>5</td>
+    <td class="time">10:05:43</td>
+    <td class="el">+0:04</td>
+    <td><span class="tag config">配置</span></td>
+    <td><span class="pill info">✓ 完成</span></td>
+    <td><div class="rec">配置 PC0：IP 192.168.1.10 / 255.255.255.0 / 网关 空</div></td>
+    <td><div class="detail">配置未发生变化</div></td>
+  </tr><tr class="entry-bad">
+    <td>6</td>
+    <td class="time">10:05:44</td>
+    <td class="el">+0:04</td>
+    <td><span class="tag error">错误</span></td>
+    <td><span class="pill bad">✗ 失败</span></td>
+    <td><div class="rec">连线失败：不能连接同一设备的两个端口（SW1 Fa0/1 ↔ Fa0/2）</div></td>
+    <td><div class="detail">PC 与路由器不做二层桥接，请分别连接到对端设备或交换机。</div><div class="hint">建议：选择另一台设备上的端口；在触屏端口选择器中可直接点“选择另一端设备”。</div><div class="detail muted">原因码：SAME_DEVICE</div></td>
+  </tr><tr class="entry-ok">
+    <td>7</td>
+    <td class="time">10:05:44</td>
+    <td class="el">+0:04</td>
+    <td><span class="tag step">步骤</span></td>
+    <td><span class="pill info">✓ 完成</span></td>
+    <td><div class="rec">步骤 2 完成：选中 SW1，查看各端口的 VLAN 配置</div></td>
+    <td><div class="detail">当前进度：2/4 步。</div></td>
+  </tr><tr class="entry-ok">
+    <td>8</td>
+    <td class="time">10:05:44</td>
+    <td class="el">+0:04</td>
+    <td><span class="tag config">配置</span></td>
+    <td><span class="pill info">✓ 完成</span></td>
+    <td><div class="rec">应用 SW1 端口 VLAN 配置</div></td>
+    <td><div class="detail">变更：Fa0/2：20 → 10</div></td>
+  </tr><tr class="entry-ok">
+    <td>9</td>
+    <td class="time">10:05:44</td>
+    <td class="el">+0:04</td>
+    <td><span class="tag step">步骤</span></td>
+    <td><span class="pill info">✓ 完成</span></td>
+    <td><div class="rec">步骤 3 完成：修复：把 SW1 的 Fa0/2 改为与 Fa0/1 相同的 VLAN（例如都设为 VLAN 10）</div></td>
+    <td><div class="detail">当前进度：3/4 步。</div></td>
+  </tr><tr class="entry-ok">
+    <td>10</td>
+    <td class="time">10:05:44</td>
+    <td class="el">+0:05</td>
+    <td><span class="tag ping">测试</span></td>
+    <td><span class="pill ok">✓ 连通</span></td>
+    <td><div class="rec">ping 192.168.1.20（PC0 发起）→ 连通</div></td>
+    <td><div class="detail">连通：PC0 → SW1 → PC1，回程路径同样可达（时延约 0.6 ms，TTL=64）</div><div class="detail muted">原因码：OK</div></td>
+  </tr><tr class="entry-ok">
+    <td>11</td>
+    <td class="time">10:05:44</td>
+    <td class="el">+0:05</td>
+    <td><span class="tag step">步骤</span></td>
+    <td><span class="pill info">✓ 完成</span></td>
+    <td><div class="rec">步骤 4 完成：再次在 PC0 上 ping 192.168.1.20，验证已连通（路径经过 SW1）</div></td>
+    <td><div class="detail">当前进度：4/4 步。</div></td>
+  </tr><tr class="entry-ok">
+    <td>12</td>
+    <td class="time">10:05:44</td>
+    <td class="el">+0:05</td>
+    <td><span class="tag task">任务</span></td>
+    <td><span class="pill info">✓ 完成</span></td>
+    <td><div class="rec">完成任务：任务 3 · VLAN 隔离排查（4/4 步）</div></td>
+    <td><div class="detail">所有步骤均已达标，Ping 引擎判定连通并已记录。</div></td>
+  </tr><tr class="entry-ok">
+    <td>13</td>
+    <td class="time">10:05:45</td>
+    <td class="el">+0:05</td>
+    <td><span class="tag term">终端</span></td>
+    <td><span class="pill info">✓ 完成</span></td>
+    <td><div class="rec">终端（PC0）$ ipconfig</div></td>
+    <td><div class="detail">以太网适配器 eth0：
+   链路状态  : 已连接 SW1 Fa0/1
+   IPv4 地址 : 192.168.1.10
+   子网掩码  : 255.255.255.0/24
+   默认网关  : （未配置）</div></td>
+  </tr><tr class="entry-bad">
+    <td>14</td>
+    <td class="time">10:05:46</td>
+    <td class="el">+0:06</td>
+    <td><span class="tag term">终端</span></td>
+    <td><span class="pill bad">✗ 失败</span></td>
+    <td><div class="rec">终端（PC0）$ show vlan brief</div></td>
+    <td><div class="detail">设备 PC0 不是交换机，没有 VLAN 表。</div><div class="hint">建议：输入 help 查看当前设备支持的命令。</div></td>
+  </tr><tr class="entry-ok">
+    <td>15</td>
+    <td class="time">10:05:46</td>
+    <td class="el">+0:06</td>
+    <td><span class="tag quiz">测验</span></td>
+    <td><span class="pill info">已记录</span></td>
+    <td><div class="rec">提交课后测验：5 / 6 分</div></td>
+    <td><div class="detail">答错 1 题：VLAN 隔离</div></td>
+  </tr><tr class="entry-bad">
+    <td>16</td>
+    <td class="time">10:05:46</td>
+    <td class="el">+0:06</td>
+    <td><span class="tag quiz">测验</span></td>
+    <td><span class="pill bad">✗ 答错</span></td>
+    <td><div class="rec">测验第 2 题答错：VLAN 隔离</div></td>
+    <td><div class="detail">题目：两台 PC 的 IP 在同一网段，都接到同一台交换机上，但两个端口分别属于 VLAN 10 与 VLAN 20，也没有三层设备。ping 的结果是？ ｜ 你的答案：能通，因为交换机有 MAC 地址表 ｜ 正确答案：不能通：两个端口不在同一 VLAN，交换机不会跨 VLAN 转发</div><div class="hint">建议：交换机的每个 access 端口只属于一个 VLAN，数据帧只能在同一 VLAN 内转发；跨 VLAN 通信需要路由器（或三层交换机）转发。</div></td>
+  </tr></tbody>
+        </table>
+
+  <div class="footer">
+    本报告由“虚拟机房网络配置教学系统（3D）”自动生成于 2027-01-02 10:05:46。
+    记录内容包括：连线 / 断线、PC / 交换机 / 路由器配置、静态路由增删、ping 成功与失败（含失败阶段、原因码与建议）、
+    终端命令、任务步骤完成与通关、测验提交与错题、以及输入校验等错误。仅用于教学与过程性评价。
+  </div>
+</div>
+</body>
+</html>
