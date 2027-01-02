@@ -1,0 +1,201 @@
+{
+  "app": "虚拟机房网络配置教学系统（3D）",
+  "schema": "tracer-vr-journal-v1",
+  "generatedAt": 1798855558468,
+  "url": "https://tracer-vr.wwyl-room.cn/",
+  "student": {
+    "name": "演示同学",
+    "cls": "网络 2301 / 20230101",
+    "group": "第 3 组"
+  },
+  "experimentStart": 1798855551714,
+  "experimentEnd": 1798855558468,
+  "completed": {
+    "task3": true
+  },
+  "quiz": {
+    "answers": {
+      "q1": 1,
+      "q2": 0,
+      "q3": 2,
+      "q4": 2,
+      "q5": 1,
+      "q6": 2
+    },
+    "submitted": true,
+    "score": 5,
+    "at": 1798855558337
+  },
+  "journal": [
+    {
+      "t": 1798855551714,
+      "sid": "task3",
+      "type": "system",
+      "ok": true,
+      "text": "开始实验：任务 3 · VLAN 隔离排查",
+      "detail": "从这一刻起，每一步操作、每一次错误与失败尝试都会自动记录；可在顶栏“报告”查看并导出实验报告。"
+    },
+    {
+      "t": 1798855555000,
+      "sid": "task3",
+      "type": "ping",
+      "ok": false,
+      "text": "ping 192.168.1.20（PC0 发起）→ 不通（VLAN 隔离 / VLAN 不一致）",
+      "category": "VLAN 隔离",
+      "label": "VLAN 不一致",
+      "code": "VLAN_MISMATCH",
+      "detail": "PC0 无法二层送达 192.168.1.20（PC1）：物理链路已连通，但 VLAN 不一致：SW1 的 Fa0/1（VLAN 10） 与 SW1 的 Fa0/2（VLAN 20） 不在同一个 VLAN，交换机不会把数据帧从一个 VLAN 转发到另一个 VLAN",
+      "hint": "请到交换机配置面板，把同一路径上的端口划入相同的 VLAN（例如都设为 VLAN 10）。",
+      "fromName": "PC0",
+      "targetIp": "192.168.1.20"
+    },
+    {
+      "t": 1798855555044,
+      "sid": "task3",
+      "type": "step",
+      "ok": true,
+      "text": "步骤 1 完成：先在 PC0 上 ping 192.168.1.20，阅读诊断报告中的失败原因",
+      "category": "任务步骤",
+      "label": "任务 3 · VLAN 隔离排查",
+      "detail": "当前进度：1/4 步。"
+    },
+    {
+      "t": 1798855555347,
+      "sid": "task3",
+      "type": "error",
+      "ok": false,
+      "text": "配置 PC0 失败：IP 地址格式不正确：应为 4 段 0~255 的数字（如 192.168.1.10），且不能有前导 0。",
+      "category": "配置校验",
+      "label": "PC 地址 / 掩码 / 网关",
+      "detail": "输入：IP 999.1.1.1 ｜ 掩码 255.255.255.0 ｜ 网关 空",
+      "hint": "按提示修正后重新点击“应用配置”。"
+    },
+    {
+      "t": 1798855555503,
+      "sid": "task3",
+      "type": "config",
+      "ok": true,
+      "text": "配置 PC0：IP 192.168.1.10 / 255.255.255.0 / 网关 空",
+      "category": "设备配置",
+      "label": "PC 地址配置",
+      "detail": "配置未发生变化"
+    },
+    {
+      "t": 1798855556177,
+      "sid": "task3",
+      "type": "error",
+      "ok": false,
+      "text": "连线失败：不能连接同一设备的两个端口（SW1 Fa0/1 ↔ Fa0/2）",
+      "category": "连线规则",
+      "label": "同设备端口互连",
+      "code": "SAME_DEVICE",
+      "detail": "PC 与路由器不做二层桥接，请分别连接到对端设备或交换机。",
+      "hint": "选择另一台设备上的端口；在触屏端口选择器中可直接点“选择另一端设备”。"
+    },
+    {
+      "t": 1798855556335,
+      "sid": "task3",
+      "type": "step",
+      "ok": true,
+      "text": "步骤 2 完成：选中 SW1，查看各端口的 VLAN 配置",
+      "category": "任务步骤",
+      "label": "任务 3 · VLAN 隔离排查",
+      "detail": "当前进度：2/4 步。"
+    },
+    {
+      "t": 1798855556448,
+      "sid": "task3",
+      "type": "config",
+      "ok": true,
+      "text": "应用 SW1 端口 VLAN 配置",
+      "category": "设备配置",
+      "label": "交换机 VLAN 配置",
+      "detail": "变更：Fa0/2：20 → 10"
+    },
+    {
+      "t": 1798855556451,
+      "sid": "task3",
+      "type": "step",
+      "ok": true,
+      "text": "步骤 3 完成：修复：把 SW1 的 Fa0/2 改为与 Fa0/1 相同的 VLAN（例如都设为 VLAN 10）",
+      "category": "任务步骤",
+      "label": "任务 3 · VLAN 隔离排查",
+      "detail": "当前进度：3/4 步。"
+    },
+    {
+      "t": 1798855556773,
+      "sid": "task3",
+      "type": "ping",
+      "ok": true,
+      "text": "ping 192.168.1.20（PC0 发起）→ 连通",
+      "category": "成功",
+      "label": "连通",
+      "code": "OK",
+      "detail": "连通：PC0 → SW1 → PC1，回程路径同样可达（时延约 0.6 ms，TTL=64）",
+      "fromName": "PC0",
+      "targetIp": "192.168.1.20"
+    },
+    {
+      "t": 1798855556785,
+      "sid": "task3",
+      "type": "step",
+      "ok": true,
+      "text": "步骤 4 完成：再次在 PC0 上 ping 192.168.1.20，验证已连通（路径经过 SW1）",
+      "category": "任务步骤",
+      "label": "任务 3 · VLAN 隔离排查",
+      "detail": "当前进度：4/4 步。"
+    },
+    {
+      "t": 1798855556785,
+      "sid": "task3",
+      "type": "task",
+      "ok": true,
+      "text": "完成任务：任务 3 · VLAN 隔离排查（4/4 步）",
+      "category": "任务",
+      "label": "任务 3 · VLAN 隔离排查",
+      "detail": "所有步骤均已达标，Ping 引擎判定连通并已记录。"
+    },
+    {
+      "t": 1798855557992,
+      "sid": "task3",
+      "type": "terminal",
+      "ok": true,
+      "text": "终端（PC0）$ ipconfig",
+      "category": "终端命令",
+      "label": "终端命令",
+      "detail": "以太网适配器 eth0：\n   链路状态  : 已连接 SW1 Fa0/1\n   IPv4 地址 : 192.168.1.10\n   子网掩码  : 255.255.255.0/24\n   默认网关  : （未配置）"
+    },
+    {
+      "t": 1798855558079,
+      "sid": "task3",
+      "type": "terminal",
+      "ok": false,
+      "text": "终端（PC0）$ show vlan brief",
+      "category": "终端命令",
+      "label": "终端命令错误",
+      "detail": "设备 PC0 不是交换机，没有 VLAN 表。",
+      "hint": "输入 help 查看当前设备支持的命令。"
+    },
+    {
+      "t": 1798855558337,
+      "sid": "task3",
+      "type": "quiz",
+      "ok": true,
+      "text": "提交课后测验：5 / 6 分",
+      "category": "测验",
+      "label": "课后测验",
+      "detail": "答错 1 题：VLAN 隔离"
+    },
+    {
+      "t": 1798855558338,
+      "sid": "task3",
+      "type": "quiz",
+      "ok": false,
+      "text": "测验第 2 题答错：VLAN 隔离",
+      "category": "测验",
+      "label": "VLAN 隔离",
+      "detail": "题目：两台 PC 的 IP 在同一网段，都接到同一台交换机上，但两个端口分别属于 VLAN 10 与 VLAN 20，也没有三层设备。ping 的结果是？ ｜ 你的答案：能通，因为交换机有 MAC 地址表 ｜ 正确答案：不能通：两个端口不在同一 VLAN，交换机不会跨 VLAN 转发",
+      "hint": "交换机的每个 access 端口只属于一个 VLAN，数据帧只能在同一 VLAN 内转发；跨 VLAN 通信需要路由器（或三层交换机）转发。"
+    }
+  ]
+}
